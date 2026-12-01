@@ -38,6 +38,30 @@ forth_cold:
     subs r2, r2, #1
     bne 2b
 
+    /* 2b. Discover valid Flash Extended Dictionary at 0x08010000 */
+    mov32 r0, 0x08010000        /* FLASH_DICT_BASE */
+    ldr r1, [r0, #0]            /* MAGIC */
+    mov32 r2, 0x464F5254        /* "FORT" */
+    cmp r1, r2
+    bne 4f
+    ldr r1, [r0, #4]            /* KERNEL_END */
+    mov32 r2, ROM_LATEST
+    ldr r2, [r2]
+    cmp r1, r2
+    bne 4f
+    /* Valid extended dictionary: restore LATEST and VDP, zero variable RAM */
+    ldr r1, [r0, #8]            /* EXT_LATEST */
+    str r1, [up, #28]           /* LATEST */
+    ldr r2, [r0, #16]           /* EXT_VDP */
+    str r2, [up, #40]           /* VDP */
+    mov32 r1, 0x20018000        /* VAR_RAM_BASE */
+    movs r3, #0
+3:  cmp r1, r2
+    bhs 4f
+    str r3, [r1], #4
+    b 3b
+4:
+
     /* 3. Initialize Parameter and Return Stacks */
     mov32 psp, 0x20001800     /* Parameter stack grows down */
     mov32 rsp, 0x20002000     /* Return stack grows down */

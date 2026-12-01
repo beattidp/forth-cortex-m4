@@ -275,3 +275,204 @@ forth_rx_char:
     beq   1b
     ldrb  r0, [r1, #0x24]       /* Read byte from USART_RDR */
     bx    lr
+
+/* ===================================================================
+ * Native Assembly Flash IAP Drivers for STM32G474RET6 (RM0440 Ch. 3)
+ *
+ * Extended Dictionary Region: 0x08010000 - 0x0801FFFF (64 KB)
+ *   - DBANK=1 (Dual-Bank, 2 KB pages): Bank 1 Pages 32..63 (BKER=0)
+ *   - DBANK=0 (Single-Bank, 4 KB pages): Pages 16..31 (BKER=0)
+ *   - Programming: strictly 64-bit double-word (2x32-bit, 8-byte aligned)
+ * ===================================================================
+ */
+
+    .equ G4_FLASH_BASE,     0x40022000
+    .equ G4_FLASH_ACR,      0x00
+    .equ G4_FLASH_KEYR,     0x08
+    .equ G4_FLASH_SR,       0x10
+    .equ G4_FLASH_CR,       0x14
+    .equ G4_FLASH_OPTR,     0x20
+    .equ G4_FLASH_SR_ERR,   0x0000C3FA  /* OPERR|PROGERR|WRPERR|PGAERR|SIZERR|PGSERR|MISERR|FASTERR|RDERR|OPTVERR */
+    .equ G4_FLASH_SR_CLR,   0x0000C3FB  /* EOP + all error flags */
+
+/* Internal helper: flush Flash I-Cache and D-Cache (clobbers r0, r1; r4 = G4_FLASH_BASE) */
+    .thumb_func
+g4_flash_flush_caches:
+    ldr   r0, [r4, #G4_FLASH_ACR]
+    bic   r1, r0, #(3 << 9)     /* Disable ICEN (bit 9) and DCEN (bit 10) */
+    str   r1, [r4, #G4_FLASH_ACR]
+    orr   r1, r1, #(3 << 11)    /* Set ICRST (bit 11) and DCRST (bit 12) */
+    str   r1, [r4, #G4_FLASH_ACR]
+    bic   r1, r1, #(3 << 11)    /* Clear ICRST and DCRST */
+    str   r1, [r4, #G4_FLASH_ACR]
+    str   r0, [r4, #G4_FLASH_ACR] /* Restore original ACR (ICEN/DCEN enabled) */
+    dsb
+    isb
+    bx    lr
+
+/* flash_erase_dict ( uint32_t byte_len [R0] -- uint32_t status [R0] )
+ * Erases pages covering [0x08010000 .. 0x08010000 + byte_len).
+ * If byte_len == 0 or > 65536, erases the full 64 KB region.
+ * Returns 0 on success, or non-zero FLASH_SR error mask on failure.
+ */
+    .global flash_erase_dict
+    .thumb_func
+flash_erase_dict:
+    push  {r4-r7, lr}
+    /* Clamp byte_len to [1 .. 65536] (0 => full 64 KB) */
+    mov32 r1, 0x00010000
+    cmp   r0, #0
+    beq   1f
+    cmp   r0, r1
+    bls   2f
+1:  mov   r0, r1
+2:
+    mov32 r4, G4_FLASH_BASE
+    cpsid i
+
+    /* Wait until BSY (bit 16) == 0 */
+3:  ldr   r1, [r4, #G4_FLASH_SR]
+    tst   r1, #(1 << 16)
+    bne   3b
+
+    /* Unlock FLASH_CR if LOCK (bit 31) is set */
+    ldr   r1, [r4, #G4_FLASH_CR]
+    tst   r1, #(1 << 31)
+    beq   4f
+    mov32 r1, 0x45670123
+    str   r1, [r4, #G4_FLASH_KEYR]
+    mov32 r1, 0xCDEF89AB
+    str   r1, [r4, #G4_FLASH_KEYR]
+4:
+    /* Clear all pending status/error flags */
+    mov32 r1, G4_FLASH_SR_CLR
+    str   r1, [r4, #G4_FLASH_SR]
+
+    /* Detect DBANK (FLASH_OPTR bit 22) */
+    ldr   r1, [r4, #G4_FLASH_OPTR]
+    tst   r1, #(1 << 22)
+    beq   5f
+    /* DBANK = 1: 2 KB pages -> start page = 32, count = (byte_len + 2047) >> 11 */
+    movs  r5, #32               /* r5 = current page number */
+    add   r6, r0, #2047
+    lsrs  r6, r6, #11           /* r6 = remaining pages */
+    b     6f
+5:  /* DBANK = 0: 4 KB pages -> start page = 16, count = (byte_len + 4095) >> 12 */
+    movs  r5, #16               /* r5 = current page number */
+    add   r6, r0, #4095
+    lsrs  r6, r6, #12           /* r6 = remaining pages */
+
+6:  movs  r7, #0                /* r7 = error accumulator */
+7:  cmp   r6, #0
+    beq   9f
+
+    /* Clear flags before each page erase */
+    mov32 r1, G4_FLASH_SR_CLR
+    str   r1, [r4, #G4_FLASH_SR]
+
+    /* FLASH_CR = PER (bit 1) | (PNB << 3), BKER = 0 (Bank 1) */
+    lsls  r1, r5, #3
+    orr   r1, r1, #(1 << 1)
+    str   r1, [r4, #G4_FLASH_CR]
+
+    /* Start erase: STRT (bit 16) */
+    orr   r1, r1, #(1 << 16)
+    str   r1, [r4, #G4_FLASH_CR]
+    dsb
+
+    /* Wait for BSY == 0 */
+8:  ldr   r1, [r4, #G4_FLASH_SR]
+    tst   r1, #(1 << 16)
+    bne   8b
+
+    /* Check error flags */
+    mov32 r2, G4_FLASH_SR_ERR
+    ands  r7, r1, r2
+    bne   9f
+
+    adds  r5, r5, #1
+    subs  r6, r6, #1
+    b     7b
+
+9:  /* Clear PER and re-lock FLASH_CR */
+    mov32 r1, (1 << 31)         /* LOCK = 1, PER = 0, PG = 0 */
+    str   r1, [r4, #G4_FLASH_CR]
+
+    bl    g4_flash_flush_caches
+    cpsie i
+    mov   r0, r7
+    pop   {r4-r7, pc}
+
+/* flash_program_buf ( dst [R0], src [R1], byte_len [R2] -- status [R0] )
+ * Programs 64-bit double-words (8-byte aligned) into erased Flash.
+ * byte_len is rounded up to a multiple of 8 bytes by caller.
+ * Returns 0 on success, or non-zero FLASH_SR error mask on failure.
+ */
+    .global flash_program_buf
+    .thumb_func
+flash_program_buf:
+    push  {r4-r7, lr}
+    mov   r5, r0                /* r5 = dst_flash */
+    mov   r6, r1                /* r6 = src_ram */
+    mov   r7, r2                /* r7 = byte_len */
+    mov32 r4, G4_FLASH_BASE
+    cpsid i
+
+    /* Wait for BSY == 0 */
+1:  ldr   r0, [r4, #G4_FLASH_SR]
+    tst   r0, #(1 << 16)
+    bne   1b
+
+    /* Unlock FLASH_CR if locked */
+    ldr   r0, [r4, #G4_FLASH_CR]
+    tst   r0, #(1 << 31)
+    beq   2f
+    mov32 r0, 0x45670123
+    str   r0, [r4, #G4_FLASH_KEYR]
+    mov32 r0, 0xCDEF89AB
+    str   r0, [r4, #G4_FLASH_KEYR]
+2:
+    /* Clear all pending status/error flags */
+    mov32 r0, G4_FLASH_SR_CLR
+    str   r0, [r4, #G4_FLASH_SR]
+
+    /* Enable PG (bit 0) */
+    movs  r0, #1
+    str   r0, [r4, #G4_FLASH_CR]
+
+    movs  r3, #0                /* r3 = error status */
+3:  cmp   r7, #8
+    blo   5f
+
+    /* Write 64-bit double-word (2x32-bit stores) */
+    ldr   r0, [r6], #4
+    ldr   r1, [r6], #4
+    str   r0, [r5], #4
+    str   r1, [r5], #4
+    dsb
+
+    /* Wait for BSY == 0 */
+4:  ldr   r0, [r4, #G4_FLASH_SR]
+    tst   r0, #(1 << 16)
+    bne   4b
+
+    /* Check error flags */
+    mov32 r1, G4_FLASH_SR_ERR
+    ands  r3, r0, r1
+    bne   5f
+
+    /* Clear EOP (bit 0) */
+    movs  r0, #1
+    str   r0, [r4, #G4_FLASH_SR]
+
+    subs  r7, r7, #8
+    b     3b
+
+5:  /* Clear PG and re-lock FLASH_CR */
+    mov32 r0, (1 << 31)         /* LOCK = 1, PG = 0 */
+    str   r0, [r4, #G4_FLASH_CR]
+
+    bl    g4_flash_flush_caches
+    cpsie i
+    mov   r0, r3
+    pop   {r4-r7, pc}

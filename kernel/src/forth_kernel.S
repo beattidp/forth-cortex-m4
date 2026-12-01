@@ -117,5 +117,6 @@ uinit_data:
     .long link                   /* 7: LATEST = last word in ROM */
     .long 0x20001200             /* 8: HP = PAD */
     .long 0x20001600             /* 9: LP */
-    .long 0, 0, 0, 0, 0, 0       /* padding to 16 cells */
+    .long 0x20018000             /* 10: VDP = start of flashed variable RAM */
+    .long 0, 0, 0, 0, 0          /* padding to 16 cells */
 

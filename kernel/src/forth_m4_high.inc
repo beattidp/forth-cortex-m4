@@ -816,6 +816,9 @@ help_str_end:
         .long LATEST_WORD, FETCH, UINIT_WORD, LIT, 7 * 4, PLUS, STORE
         .long EXIT
 
+/* Include Persistent Flash Extended Dictionary Words */
+#include "forth_flash.inc"
+
 /* ROM DICTIONARY TAIL & USER INITIALIZATION ======================== */
 
     .balign 4
