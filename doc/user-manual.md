@@ -1,0 +1,162 @@
+# User Manual — `forth-cortex-m4`
+
+This guide covers building, flashing, connecting to, and programming the CamelForth 32-bit Direct-Threaded Forth system on **ST Nucleo-G474RE** and **Olimex STM32-E407**.
+
+---
+
+## 1. Prerequisites
+
+- **PlatformIO Core** (`pio`) with the `ststm32` platform installed
+- **Python 3** with `pyserial` (for automated hardware tests: `pip install -r requirements.txt`)
+- **Hardware**:
+  - **ST Nucleo-G474RE**: Connected via USB (integrated ST-LINK V3E provides both flashing and Virtual COM Port `/dev/ttyACM0`)
+  - **Olimex STM32-E407**: Connected via Segger J-Link (JTAG) for flashing and a 3.3 V USB-to-TTL serial adapter on `USART3` (`PD8` TX / `PD9` RX, typically `/dev/ttyUSB0` or `/dev/ttyUSB1`)
+
+---
+
+## 2. Building & Flashing
+
+From the repository root:
+
+```bash
+# Build firmware for both boards
+pio run
+
+# Upload to ST Nucleo-G474RE (ST-LINK / OpenOCD)
+pio run -e nucleo_g474re -t upload
+
+# Upload to Olimex STM32-E407 (Segger J-Link JTAG)
+pio run -e olimex_e407 -t upload
+```
+
+---
+
+## 3. Connecting to the Interactive REPL
+
+Open a serial terminal at **115200 baud, 8N1, no flow control**:
+
+```bash
+# Nucleo-G474RE
+pio device monitor -p /dev/ttyACM0 -b 115200
+
+# Olimex STM32-E407 (check /dev/ttyUSB0 or /dev/ttyUSB1)
+pio device monitor -p /dev/ttyUSB0 -b 115200
+```
+
+Press **Enter** (or type `COLD`) to see the startup banner:
+
+```text
+CamelForth Cortex-M4 v1.0 (STM32G474 DTC 32-bit)
+Type WORDS to list words
+ ok
+```
+
+---
+
+## 4. Forth Quick Start
+
+### Arithmetic & Stack Operations
+```forth
+10 25 + . CR           \ prints: 35
+HEX 255 . DECIMAL CR   \ prints: FF
+1 2 3 ROT . . . CR     \ prints: 1 3 2
+```
+
+### Defining Words, Loops, Constants, and Variables
+```forth
+42 CONSTANT ANSWER
+VARIABLE COUNTER
+: INC ( -- ) 1 COUNTER +! ;
+: SUMN ( n -- sum ) 0 SWAP 1+ 1 DO I + LOOP ;
+: GREET ( -- ) ." Hello Cortex-M4!" CR ;
+
+10 SUMN . CR           \ prints: 55
+INC COUNTER @ . CR     \ prints: 1
+GREET                  \ prints: Hello Cortex-M4!
+```
+
+### Inspecting the Dictionary
+```forth
+WORDS                  \ Lists all RAM, Flash-extended, and ROM words
+```
+
+---
+
+## 5. Persistent Flash Extended Dictionary
+
+Words compiled interactively live in SRAM (`0x20002000+`) and are lost on reset unless saved to on-chip Flash (`0x08010000`–`0x0801FFFF`, 64 KB).
+
+### Flash Dictionary Words
+| Word | Stack Effect | Description |
+| :--- | :--- | :--- |
+| `FLASH-SAVE` | `( -- )` | Relocates all current RAM words into Flash (appending to any existing Flash extended dictionary), resets RAM `DP`, and prints usage. |
+| `FLASH-INFO` | `( -- )` | Displays Flash dictionary bytes used (out of 65,536) and writable variable SRAM (`VDP`) bytes allocated. |
+| `FLASH-RESET` | `( -- )` | Erases the 64 KB Flash extended dictionary and restores the original ROM dictionary end (`LATEST`, `DP`, `VDP`). |
+
+### Example: Incremental Saving & Writable Variables
+```forth
+\ Check initial Flash status
+FLASH-INFO
+\ -> Flash dict: empty (0 / 65536 bytes)
+
+\ 1. Define words and a writable variable in RAM
+42 CONSTANT ANSWER
+VARIABLE COUNTER
+100 COUNTER !
+: INC 1 COUNTER +! ;
+
+\ 2. Save to Flash
+FLASH-SAVE
+\ -> Flash saved. Flash dict: 136 / 65536 bytes, VDP=4 bytes
+
+\ Live variable value is preserved immediately:
+INC COUNTER @ . CR      \ prints: 101
+
+\ 3. Define more words (and arrays) referencing previously flashed words
+VARIABLE BUF 16 ALLOT
+: INC2 INC INC ;
+
+\ 4. Save again (erases & reprograms with both batches combined)
+FLASH-SAVE
+\ -> Flash saved. Flash dict: 224 / 65536 bytes, VDP=24 bytes
+```
+
+After a **hardware reset or power cycle**:
+- All saved words (`ANSWER`, `COUNTER`, `INC`, `BUF`, `INC2`) are immediately available in the dictionary.
+- Flashed `VARIABLE`s and `VARIABLE ... ALLOT` arrays are automatically zero-initialized in writable SRAM (`0x20018000+`) on cold boot and remain 100% writable (`777 COUNTER ! COUNTER @ .` prints `777`).
+
+### Restoring the Original ROM Dictionary
+```forth
+FLASH-RESET
+\ -> Flash dictionary reset
+```
+All user words in Flash are erased and `LATEST` returns to the end of the built-in ROM kernel.
+
+### Notes & Limits
+- Maximum Flash extended dictionary size: **64 KB** (`0x08010000`–`0x0801FFFF`).
+- Maximum writable flashed variable storage (`VDP`): **24 KB** (`0x20018000`–`0x2001DFFF`).
+- Maximum words relocated in a single `FLASH-SAVE` call: **256** (you may call `FLASH-SAVE` multiple times).
+- If you reflash a newly built kernel firmware whose `ROM_LATEST` changed, `forth_cold` automatically ignores any stale Flash dictionary to prevent invalid ROM jumps; run `FLASH-RESET` to erase it cleanly.
+
+---
+
+## 6. Running Automated Hardware Tests
+
+```bash
+# Core regression suites (arithmetic, loops, Sieve of Eratosthenes)
+python3 tests/test_nucleo_g474re.py
+python3 tests/test_olimex_e407.py
+
+# End-to-end Flash extended dictionary tests (includes real MCU hardware resets)
+python3 tests/test_flash_dict.py --board g474 --port /dev/ttyACM0
+python3 tests/test_flash_dict.py --board e407 --port /dev/ttyUSB0
+```
+
+---
+
+## 7. Troubleshooting
+
+- **No output on serial port**: Verify baud rate is `115200` (8N1) and check `ls /dev/ttyACM* /dev/ttyUSB*` to confirm the enumerated port. Press **Enter** to trigger an `ok` prompt.
+- **ST-LINK upload fails on Nucleo-G474RE**: Root `platformio.ini` configures `reset_config srst_only connect_assert_srst` for reliable attachment. If a previous session left OpenOCD running, terminate it and retry `pio run -e nucleo_g474re -t upload`.
+- **`Flash save error: 2`**: The 64 KB Flash dictionary or SRAM staging buffer is full; run `FLASH-INFO` to inspect usage or `FLASH-RESET` to clear space.
+- **`Flash save error: 4`**: The 24 KB writable `VDP` variable SRAM area is full.

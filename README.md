@@ -1,61 +1,69 @@
 # forth-cortex-m4
 
-CamelForth 32-bit Direct-Threaded Code (DTC) kernel for ARM Cortex-M4 microcontrollers.
+Pure-assembly **CamelForth 32-bit Direct-Threaded Code (DTC)** kernel for ARM Cortex-M4 microcontrollers, featuring zero-C bare-metal boot, RAM compilation with Thumb-2 trampolines, and a persistent **Flash Extended Dictionary** with writable flashed variables.
 
 ## Supported Hardware Platforms
 
-| Board | MCU | Frequency | Console Port | Debug / Upload | Board Directory |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| **ST Nucleo-G474RE** | STM32G474RET6 | 170 MHz | LPUART1 (`PA2`/`PA3`) @ 115200 | ST-LINK V3E (OpenOCD) | [`boards/nucleo_g474re/`](boards/nucleo_g474re/) |
-| **Olimex STM32-E407** | STM32F407ZGT6 | 168 MHz | USART3 (`PD8`/`PD9`) @ 115200 | Segger J-Link (JTAG) | [`boards/olimex_e407/`](boards/olimex_e407/) |
+| Board | MCU | Frequency | Firmware Size | Console Port | Debug / Upload | Board Directory |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **ST Nucleo-G474RE** | STM32G474RET6 | 170 MHz | 12.3 KB (2.4%) | LPUART1 (`PA2`/`PA3`) @ 115200 | ST-LINK V3E (OpenOCD) | [`boards/nucleo_g474re/`](boards/nucleo_g474re/) |
+| **Olimex STM32-E407** | STM32F407ZGT6 | 168 MHz | 12.3 KB (1.2%) | USART3 (`PD8`/`PD9`) @ 115200 | Segger J-Link (JTAG) | [`boards/olimex_e407/`](boards/olimex_e407/) |
 
-## Building
+## Key Features
+- **Pure Thumb-2 Assembly Boot & Kernel**: Zero C runtime or HAL overhead; ~12.3 KB total Flash footprint.
+- **32-bit Direct-Threaded VM**: Full ANS-inspired CamelForth core with control structures (`IF/ELSE/THEN`, `BEGIN/WHILE/REPEAT/UNTIL`, `DO/LOOP/+LOOP/LEAVE`, `CASE/OF/ENDOF/ENDCASE`), `CREATE ... DOES>`, and interactive RAM compilation.
+- **Persistent Flash Extended Dictionary (`0x08010000`, 64 KB)**:
+  - `FLASH-SAVE`: Relocates compiled RAM words into on-chip Flash (supports multiple incremental saves via erase-and-reprogram).
+  - `FLASH-RESET`: Erases the extended dictionary and restores the original ROM dictionary end.
+  - `FLASH-INFO`: Displays Flash dictionary usage and writable variable SRAM (`VDP`) allocation.
+  - **Writable Flashed Variables**: `VARIABLE` and `VARIABLE ... ALLOT` arrays remain writable in SRAM (`0x20018000+`) after `FLASH-SAVE` and across hardware resets.
 
-### Build all boards from repository root:
+## Building & Flashing
+
 ```bash
+# Build all boards
 pio run
-```
 
-### Build a specific board:
-```bash
-pio run -e nucleo_g474re
-# or
-pio run -e olimex_e407
-```
-
-### Build from board directory:
-```bash
-cd boards/olimex_e407
-pio run
-```
-
-## Flashing & Console
-
-### ST Nucleo-G474RE
-```bash
+# Upload to ST Nucleo-G474RE
 pio run -e nucleo_g474re -t upload
 pio device monitor -p /dev/ttyACM0 -b 115200
-```
 
-### Olimex STM32-E407
-```bash
+# Upload to Olimex STM32-E407
 pio run -e olimex_e407 -t upload
-pio device monitor -p /dev/ttyUSB1 -b 115200
+pio device monitor -p /dev/ttyUSB0 -b 115200
 ```
 
 ## Interactive Forth REPL
 
 ```forth
-CamelForth for ARM Cortex-M4
-Direct-Threaded Forth Kernel
-Type 'WORDS' to list dictionary.
-ok
-WORDS
-SAVEU AT-XY COLD WORDS ?ABORT SP! ABORT RP! QUIT ACCEPT EVALUATE INTERPRET ?NUMBER WITHIN >NUMBER ENDCASE ENDOF OF CASE LEAVE +LOOP LOOP ENDLOOP DO L> >L REPEAT WHILE AGAIN UNTIL BEGIN ELSE THEN IF USER CONSTANT VARIABLE RECURSE POSTPONE ['] DOES> (DOES>) ; : CREATE LITERAL ] [ IMMEDIATE REVEAL HIDE \ .( ( [CHAR] CHAR ' FIND IMMED? NFA>CFA NFA>LFA ." S" (S") WORD >COUNTED /STRING SOURCE CR TYPE SPACES SPACE ? . U. #> #S # >digit SIGN <# HOLD UD/MOD C, , ALLOT HERE COUNT DECIMAL HEX TUCK NIP */ */MOD MOD / /MOD M*/ D< MAX MIN M+ D- D+ ?DNEGATE DNEGATE ABS ?NEGATE S>D #INIT UINIT R0 L0 PAD S0 LP HP LATEST 'SOURCE DP STATE BASE >IN U0 TIB TIBSIZE FALSE TRUE BL FLUSH-CACHE !DEST ,DEST ,BRANCH ,EXIT !COLON ,CF !CF COMPILE, >BODY CHARS CHAR+ CELLS CELL+ CELL ALIGNED ALIGN BYE S= SCAN SKIP FILL CMOVE> CMOVE ?SIGN DIGIT? UD* KEY KEY? EMIT UNLOOP J I (+loop) (loop) (do) ?branch branch SM/REM FM/MOD UM/MOD M* UM* * U< > < = 0> 0< 0= RSHIFT LSHIFT XOR OR AND INVERT NEGATE 2/ 2* 2- 2+ 1- 1+ - + 2! 2@ +! C! C@ ! @ R@ R> >R 2SWAP 2DROP 2DUP ROT OVER SWAP DROP ?DUP DUP EXECUTE lit EXIT 
-ok
+CamelForth Cortex-M4 v1.0 (STM32G474 DTC 32-bit)
+Type WORDS to list words
+ ok
+VARIABLE COUNTER
+: INC 1 COUNTER +! ;
+FLASH-SAVE
+Flash saved. Flash dict: 104 / 65536 bytes, VDP=4 bytes
+ ok
+INC COUNTER @ . CR
+1
+ ok
 ```
 
-See the [Architecture Documentation](doc/features/multi_board_architecture.md) and [Walkthrough](doc/walkthrough.md) for details.
+## Testing
+
+```bash
+python3 tests/test_nucleo_g474re.py
+python3 tests/test_olimex_e407.py
+python3 tests/test_flash_dict.py --board g474 --port /dev/ttyACM0
+python3 tests/test_flash_dict.py --board e407 --port /dev/ttyUSB0
+```
+
+## Documentation
+- [Technical Specification](doc/specification.md)
+- [User Manual](doc/user-manual.md)
+- [Persistent Flash Extended Dictionary Reference](doc/features/08_flash_extended_dictionary.md)
+- [Multi-Board Architecture](doc/features/multi_board_architecture.md)
+- [Pure Assembly Boot](doc/features/pure_assembly_boot.md)
 
 ---
 

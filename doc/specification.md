@@ -1,0 +1,151 @@
+# Technical Specification — `forth-cortex-m4`
+
+- **Project**: `forth-cortex-m4` (CamelForth 32-bit DTC for ARM Cortex-M4)
+- **Version**: `v2.1-flash-dict`
+- **Architecture**: ARMv7E-M (Cortex-M4F, Thumb-2), Direct-Threaded Code (DTC), 32-bit cells, 8-bit address units, pure assembly (zero C runtime)
+
+---
+
+## 1. Virtual Machine & Register Allocation
+
+The Forth inner interpreter executes directly in Thumb-2 machine code using dedicated low ARM registers:
+
+| Register | Alias | Role |
+| :--- | :--- | :--- |
+| `r0` | `tos` | Top of Parameter Stack (cached in register) |
+| `r1` | `w` | Working register / current CFA (XT) |
+| `r2`, `r3` | `t1`, `t2` | Scratch temporaries |
+| `r4` | `f_ip` | Forth Instruction Pointer |
+| `r5` | `psp` | Parameter Stack Pointer (full descending) |
+| `r6` | `rsp` | Return Stack Pointer (full descending) |
+| `r7` | `up` | User Area Base Pointer (`0x20001040`) |
+| `sp` (`r13`) | `msp` | Hardware Main Stack Pointer (`0x20020000`, 8 KB) |
+
+### Inner Interpreter (`NEXT`)
+```assembly
+ldr.w w, [f_ip], #4
+bx    w
+```
+All Execution Tokens (XTs) are 4-byte-aligned Code Field Addresses with Thumb bit 0 set (`CFA | 1`).
+
+---
+
+## 2. Dictionary Entry Layout
+
+ROM, RAM, and Flash Extended Dictionary entries share an identical 4-byte-aligned structure:
+
+```text
+Offset       Size        Field
+LFA + 0      4 bytes     Link Field (LFA): pointer to previous word's NFA (0 = end)
+LFA + 4      1 byte      Flags: 0 = normal, 1 = IMMEDIATE
+NFA (LFA+5)  1 byte      Count byte: bits[6:0] = name length, bit[7] = HIDE flag
+NFA + 1      len bytes   ASCII name characters (not null-terminated)
+Padding      0..3 bytes  Aligned to 4-byte boundary
+CFA          4 bytes     Code Field:
+                           - Primitives (docode): inline Thumb-2 machine code
+                           - High-level words: 32-bit Thumb-2 BL <action>
+PFA (CFA+4)  variable    Parameter Field (threaded XTs, constant cell, or data)
+```
+
+- `NFA>LFA` = `NFA - 5`
+- `NFA>CFA` = `ALIGN4(NFA + 1 + (count & 0x7F)) | 1`
+- `>BODY` = `(XT & ~1) + 4`
+
+### Action Routines & RAM Trampolines
+Because SRAM (`0x20000000`) is 384 MB away from Flash (`0x08000000`)—exceeding Thumb-2 `BL`'s ±16 MB reach—words compiled in RAM emit a `BL` to a 40-byte trampoline table copied to `0x20001000` at boot:
+
+| Trampoline Addr | Flash Target | Purpose |
+| :--- | :--- | :--- |
+| `0x20001000` | `docolon` | Colon definitions (`:`) |
+| `0x20001008` | `docon` | Constants (`CONSTANT`) and flashed variable pointers |
+| `0x20001010` | `dovar` / `docreate` | RAM variables (`VARIABLE`) and `CREATE` buffers |
+| `0x20001018` | `douser` | User area variables (`USER`) |
+| `0x20001020` | `dodoes` | `CREATE ... DOES>` runtime |
+
+Each trampoline executes `ldr.w pc, [pc]; .long <target>` without altering `LR`, preserving `LR = PFA | 1`. Words relocated to the Flash Extended Dictionary at `0x08010000` are within 64–128 KB of the kernel and use direct Flash `BL` instructions without trampolines.
+
+---
+
+## 3. Memory Map
+
+### SRAM Layout (128 KB: `0x20000000`–`0x2001FFFF`)
+| Address Range | Size | Region |
+| :--- | :--- | :--- |
+| `0x20000000`–`0x20000FFF` | 4 KB | Reserved / minimal `.bss` (28 bytes) |
+| `0x20001000`–`0x2000103F` | 64 B | RAM Trampoline Table (40 bytes used) |
+| `0x20001040`–`0x200010FF` | 192 B | User Area (`UP`), initialized from `uinit_data` |
+| `0x20001100`–`0x200011FF` | 256 B | Terminal Input Buffer (`TIB`) |
+| `0x20001200`–`0x200015FF` | 1 KB | Numeric `PAD` & `HOLD` buffer |
+| `0x20001600`–`0x200017FF` | 512 B | Loop Leave Stack (`LP`) |
+| `0x20001800` (top) | — | Parameter Stack (`PSP`, grows downward) |
+| `0x20002000` (top) | — | Return Stack (`RSP`, grows downward) |
+| `0x20002000`–`0x20016FFF` | 84 KB | RAM Dictionary (`DP`) & `FLASH-SAVE` Staging Buffer |
+| `0x20017000`–`0x20017FFF` | 4 KB | `FLASH-SAVE` 2-Pass Relocation Map (256 words × 16 B) |
+| `0x20018000`–`0x2001DFFF` | 24 KB | Writable Flashed Variable Area (`VDP`) |
+| `0x2001E000`–`0x2001FFFF` | 8 KB | Hardware Main Stack (`MSP`, top `0x20020000`) |
+
+### User Area Slots (`UP = 0x20001040`)
+| Slot | Offset | Name | Initial Value |
+| :--- | :--- | :--- | :--- |
+| 0 | `+0` | `U0` | `0` |
+| 1 | `+4` | `>IN` | `0` |
+| 2 | `+8` | `BASE` | `10` |
+| 3 | `+12` | `STATE` | `0` |
+| 4 | `+16` | `DP` | `0x20002000` |
+| 5–6 | `+20..+24` | `'SOURCE` | `0, 0` |
+| 7 | `+28` | `LATEST` | `ROM_LATEST` (or `EXT_LATEST` if Flash dict valid) |
+| 8 | `+32` | `HP` | `0x20001200` |
+| 9 | `+36` | `LP` | `0x20001600` |
+| 10 | `+40` | `VDP` | `0x20018000` (or `EXT_VDP` if Flash dict valid) |
+
+### Flash Layout
+| Address Range | Size | Contents |
+| :--- | :--- | :--- |
+| `0x08000000`–`0x0800FFFF` | 64 KB | Vector Table, Pure-Assembly Boot/HAL, Forth Kernel (~12.3 KB used) |
+| `0x08010000`–`0x0801FFFF` | 64 KB | Persistent Flash Extended Dictionary |
+
+---
+
+## 4. Persistent Flash Extended Dictionary Protocol
+
+### Metadata Header (`0x08010000`, 24 bytes / 8-byte aligned)
+| Offset | Size | Field | Description |
+| :--- | :--- | :--- | :--- |
+| `+0x00` | 4 | `MAGIC` | `0x464F5254` (`"FORT"`) |
+| `+0x04` | 4 | `KERNEL_END` | Value of `ROM_LATEST` (invalidates stale dict if kernel rebuilt) |
+| `+0x08` | 4 | `EXT_LATEST` | NFA of newest word in Flash extended dictionary |
+| `+0x0C` | 4 | `EXT_END` | 8-byte-aligned end address of Flash dictionary |
+| `+0x10` | 4 | `EXT_VDP` | Next free SRAM variable pointer (`>= 0x20018000`) |
+| `+0x14` | 4 | `RESERVED` | `0x00000000` |
+
+### Cold-Boot Discovery (`forth_cold`)
+On reset, if `[0x08010000] == 0x464F5254` and `[0x08010004] == [ROM_LATEST]`, `forth_cold` restores `LATEST = EXT_LATEST`, `VDP = EXT_VDP`, and zeroes SRAM `[0x20018000 .. EXT_VDP)`.
+
+### Relocation Rules (`FLASH-SAVE`)
+1. Collects all RAM words `[0x20002000 .. DP)` in oldest-to-newest order (max 256 words per batch).
+2. Copies any existing valid Flash extended dictionary into an SRAM staging buffer at `ALIGN8(DP)`.
+3. Relocates each word:
+   - **LFA**: Remaps RAM links to Flash NFAs; leaves ROM/prior-Flash links unchanged.
+   - **CFA**: Re-encodes RAM trampoline `BL` to direct Flash `BL`.
+   - **Writable `dovar` (`VARIABLE` / `VARIABLE ... ALLOT`)**: Allocates its RAM PFA size from `VDP` (`0x20018000+`), copies live RAM bytes to the SRAM slot, and emits `BL docon` + `.long vdp_slot` in Flash.
+   - **Colon Threads**: Relocates RAM XTs, branch targets (`BRANCH`, `?BRANCH`, `(loop)`, `(+loop)`), inline `(DOES>)` `BL dodoes`, and exact `[']` RAM XTs; preserves `LIT` integers and `(S")` counted strings verbatim.
+4. Erases required Flash pages/sector, programs the 8-byte-aligned staged image, flushes Flash caches, and resets `DP = 0x20002000`, `LATEST = EXT_LATEST`, `VDP = EXT_VDP`.
+
+---
+
+## 5. Target Hardware & Board HAL Contract
+
+Each board provides a standalone assembly file (`boards/<board>/src/boot_<board>.S`) implementing:
+- Vector table (`g_pfnVectors`) and `Reset_Handler` (FPU, clocks, Flash wait states/caches, LED, UART, branch to `forth_cold`).
+- Console I/O: `forth_tx_char(r0)`, `forth_rx_ready() -> r0`, `forth_rx_char() -> r0`.
+- Flash IAP: `flash_erase_dict(r0=byte_len) -> r0`, `flash_program_buf(r0=dst, r1=src, r2=len) -> r0`.
+
+| Specification | ST Nucleo-G474RE | Olimex STM32-E407 |
+| :--- | :--- | :--- |
+| **MCU** | STM32G474RET6 (Cortex-M4F) | STM32F407ZGT6 (Cortex-M4F) |
+| **System Clock** | 170 MHz (HSI16 + PLL, Range 1 Boost) | 168 MHz (12 MHz HSE + PLL, Scale 1) |
+| **Flash Latency** | 4 WS + Prefetch + I/D-Cache | 5 WS + Prefetch + ART I/D-Cache |
+| **Console UART** | LPUART1 (`PA2` TX / `PA3` RX, AF12), 115200 8N1 | USART3 (`PD8` TX / `PD9` RX, AF7), 115200 8N1 |
+| **Status LED** | `PA5` (Green LD2, active HIGH) | `PC13` (Green LED, active LOW) |
+| **Flash IAP (`0x08010000`)** | Runtime `DBANK` check: 2 KB Pages 32..63 or 4 KB Pages 16..31; 64-bit ECC writes | Sector 4 (64 KB, `SNB=4`); 32-bit (`x32`) writes @ 3.3 V |
+| **Kernel Size** | 12,344 bytes (2.4% of 512 KB) | 12,272 bytes (1.2% of 1024 KB) |
