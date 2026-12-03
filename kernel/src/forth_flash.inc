@@ -612,6 +612,28 @@ forth_flash_save_impl:
     b     .Lcolon_loop
 
 .Lchk_xsquote:
+    /* Case A2: (LALLOC), (L@), (L!) -> copy XT + 1 raw 32-bit inline parameter cell */
+    mov32 r3, XLOCAL_ALLOC
+    bic   r3, r3, #1
+    cmp   r2, r3
+    beq   .Lemit_local_imm
+    mov32 r3, XLOCAL_FETCH
+    bic   r3, r3, #1
+    cmp   r2, r3
+    beq   .Lemit_local_imm
+    mov32 r3, XLOCAL_STORE
+    bic   r3, r3, #1
+    cmp   r2, r3
+    bne   .Lchk_xsquote_real
+.Lemit_local_imm:
+    str   r1, [r4], #4          /* emit locals XT */
+    cmp   r0, r11
+    bhs   .Lp2_align_next
+    ldr   r1, [r0], #4          /* raw 32-bit inline param/offset */
+    str   r1, [r4], #4
+    b     .Lcolon_loop
+
+.Lchk_xsquote_real:
     /* Case B: XSQUOTE -> copy XSQUOTE + inline counted string aligned to 4 bytes */
     mov32 r3, XSQUOTE
     bic   r3, r3, #1
@@ -761,6 +783,7 @@ forth_flash_save_impl:
     mov32 r1, FLASH_DICT_BASE
     ldr   r2, [r1, #8]          /* EXT_LATEST from newly programmed header */
     str   r2, [r0, #28]         /* LATEST */
+    str   r2, [r0, #52]         /* LASTNFA */
     ldr   r2, [sp, #24]         /* new_vdp */
     str   r2, [r0, #40]         /* VDP */
     movs  r0, #0                /* Success */
@@ -799,6 +822,12 @@ forth_flash_save_impl:
         mov32 r1, ROM_LATEST
         ldr   r1, [r1]
         str   r1, [up, #28]     /* LATEST = ROM_LATEST */
+        str   r1, [up, #52]     /* LASTNFA = ROM_LATEST */
+        add   r1, up, #28       /* FORTH-WORDLIST */
+        str   r1, [up, #44]     /* CURRENT = FORTH-WORDLIST */
+        str   r1, [up, #64]     /* CONTEXT[0] = FORTH-WORDLIST */
+        movs  r1, #1
+        str   r1, [up, #48]     /* ORDER# = 1 */
         mov32 r1, VAR_RAM_BASE
         str   r1, [up, #40]     /* VDP = 0x20018000 */
 1:      next

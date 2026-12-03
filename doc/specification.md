@@ -71,7 +71,9 @@ Each trampoline executes `ldr.w pc, [pc]; .long <target>` without altering `LR`,
 ### SRAM Layout (128 KB: `0x20000000`–`0x2001FFFF`)
 | Address Range | Size | Region |
 | :--- | :--- | :--- |
-| `0x20000000`–`0x20000FFF` | 4 KB | Reserved / minimal `.bss` (28 bytes) |
+| `0x20000000`–`0x200007FF` | 2 KB | Reserved / minimal `.bss` (28 bytes) |
+| `0x20000800`–`0x20000BFF` | 1 KB | Compile-time Locals Name Table (16 × 32 B entries) |
+| `0x20000C00`–`0x20000FFF` | 1 KB | Runtime Locals Stack (`LOCSP`, grows downward from `0x20001000`) |
 | `0x20001000`–`0x2000103F` | 64 B | RAM Trampoline Table (40 bytes used) |
 | `0x20001040`–`0x200010FF` | 192 B | User Area (`UP`), initialized from `uinit_data` |
 | `0x20001100`–`0x200011FF` | 256 B | Terminal Input Buffer (`TIB`) |
@@ -97,6 +99,12 @@ Each trampoline executes `ldr.w pc, [pc]; .long <target>` without altering `LR`,
 | 8 | `+32` | `HP` | `0x20001200` |
 | 9 | `+36` | `LP` | `0x20001600` |
 | 10 | `+40` | `VDP` | `0x20018000` (or `EXT_VDP` if Flash dict valid) |
+| 11 | `+44` | `CURRENT` | `0x2000105C` (`UP+28` = `FORTH-WORDLIST`) |
+| 12 | `+48` | `ORDER#` | `1` |
+| 13 | `+52` | `LASTNFA` | `ROM_LATEST` (or `EXT_LATEST` if Flash dict valid) |
+| 14 | `+56` | `LOCSP` | `0x20001000` |
+| 15 | `+60` | `LOCAL#` | `0` |
+| 16–31 | `+64..+124` | `CONTEXT[0..15]` | `CONTEXT[0] = FORTH-WORDLIST`, rest `0` |
 
 ### Flash Layout
 | Address Range | Size | Contents |

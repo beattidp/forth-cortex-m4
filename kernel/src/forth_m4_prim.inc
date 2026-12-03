@@ -38,6 +38,16 @@ forth_cold:
     subs r2, r2, #1
     bne 2b
 
+    /* 2a. Initialize Search-Order Stack CONTEXT[0..15] at UP+64..UP+124 */
+    add r0, up, #28             /* FORTH-WORDLIST wid = UP + 28 */
+    str r0, [up, #64]           /* CONTEXT[0] = FORTH-WORDLIST */
+    movs r3, #0
+    add r1, up, #68
+    movs r2, #15
+20: str r3, [r1], #4
+    subs r2, r2, #1
+    bne 20b
+
     /* 2b. Discover valid Flash Extended Dictionary at 0x08010000 */
     mov32 r0, 0x08010000        /* FLASH_DICT_BASE */
     ldr r1, [r0, #0]            /* MAGIC */
@@ -49,9 +59,10 @@ forth_cold:
     ldr r2, [r2]
     cmp r1, r2
     bne 4f
-    /* Valid extended dictionary: restore LATEST and VDP, zero variable RAM */
+    /* Valid extended dictionary: restore LATEST, LASTNFA, and VDP, zero variable RAM */
     ldr r1, [r0, #8]            /* EXT_LATEST */
-    str r1, [up, #28]           /* LATEST */
+    str r1, [up, #28]           /* LATEST (FORTH-WORDLIST head) */
+    str r1, [up, #52]           /* LASTNFA */
     ldr r2, [r0, #16]           /* EXT_VDP */
     str r2, [up, #40]           /* VDP */
     mov32 r1, 0x20018000        /* VAR_RAM_BASE */
@@ -827,6 +838,70 @@ qbranch_word:
         movs tos, #1           /* s1 > s2 */
         next
 4:      movs tos, #-1          /* s1 < s2 */
+        next
+
+/* LOCALS RUNTIME PRIMITIVES ======================================== */
+
+/* (LALLOC) ( x1 ... xn -- ) Allocate local frame on LOCSP and push cleanup trampoline */
+    head XLOCAL_ALLOC, "(LALLOC)", docode
+        ldr t1, [f_ip], #4         /* t1 = (n_init << 16) | n_total */
+        uxth t2, t1                /* t2 = n_total */
+        lsrs t1, t1, #16           /* t1 = n_init */
+        ldr r8, [up, #56]          /* r8 = old_locsp */
+        adds r9, t2, #1            /* n_total + 1 cells */
+        sub r9, r8, r9, lsl #2     /* r9 = new_locsp = old_locsp - (n_total+1)*4 */
+        str r8, [r9, #0]           /* [new_locsp + 0] = old_locsp */
+        str r9, [up, #56]          /* LOCSP = new_locsp */
+
+        /* Pop n_init items from PSP into slots n_init .. 1 (rightmost gets TOS) */
+        mov r10, t1
+1:      cmp r10, #0
+        beq 2f
+        str tos, [r9, r10, lsl #2]
+        ldr tos, [psp], #4
+        subs r10, r10, #1
+        b 1b
+
+2:      /* Zero-fill uninitialized locals: slots (n_init + 1) .. n_total */
+        adds r10, t1, #1
+        movs r11, #0
+3:      cmp r10, t2
+        bgt 4f
+        str r11, [r9, r10, lsl #2]
+        adds r10, r10, #1
+        b 3b
+
+4:      /* Push lfree_trampoline onto RSP so any EXIT frees this frame */
+        mov32 r10, lfree_trampoline
+        str r10, [rsp, #-4]!
+        next
+
+    .balign 4
+lfree_trampoline:
+        .long XLOCAL_FREE
+        .long EXIT
+
+/* (LFREE) ( -- ) Restore previous LOCSP frame */
+    head XLOCAL_FREE, "(LFREE)", docode
+        ldr t1, [up, #56]
+        ldr t1, [t1, #0]
+        str t1, [up, #56]
+        next
+
+/* (L@) ( -- x ) Fetch local at inline byte offset from LOCSP */
+    head XLOCAL_FETCH, "(L@)", docode
+        str tos, [psp, #-4]!
+        ldr t1, [up, #56]
+        ldr t2, [f_ip], #4
+        ldr tos, [t1, t2]
+        next
+
+/* (L!) ( x -- ) Store x into local at inline byte offset from LOCSP */
+    head XLOCAL_STORE, "(L!)", docode
+        ldr t1, [up, #56]
+        ldr t2, [f_ip], #4
+        str tos, [t1, t2]
+        ldr tos, [psp], #4
         next
 
 /* SYSTEM =========================================================== */

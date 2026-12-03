@@ -108,15 +108,19 @@
     .balign 4
     .global uinit_data
 uinit_data:
-    .long 0                      /* 0: U0 / reserved */
-    .long 0                      /* 1: >IN = 0 */
-    .long 10                     /* 2: BASE = 10 */
-    .long 0                      /* 3: STATE = 0 */
-    .long 0x20002000             /* 4: DP = start of RAM dictionary */
-    .long 0, 0                   /* 5, 6: 'SOURCE (0, 0) */
-    .long link                   /* 7: LATEST = last word in ROM */
-    .long 0x20001200             /* 8: HP = PAD */
-    .long 0x20001600             /* 9: LP */
-    .long 0x20018000             /* 10: VDP = start of flashed variable RAM */
-    .long 0, 0, 0, 0, 0          /* padding to 16 cells */
+    .long 0                      /* 0: U0 / reserved (+0) */
+    .long 0                      /* 1: >IN = 0 (+4) */
+    .long 10                     /* 2: BASE = 10 (+8) */
+    .long 0                      /* 3: STATE = 0 (+12) */
+    .long 0x20002000             /* 4: DP = start of RAM dictionary (+16) */
+    .long 0, 0                   /* 5, 6: 'SOURCE (+20, +24) */
+    .long link                   /* 7: LATEST / FORTH-WORDLIST head (+28) */
+    .long 0x20001200             /* 8: HP = PAD (+32) */
+    .long 0x20001600             /* 9: LP (+36) */
+    .long 0x20018000             /* 10: VDP = start of flashed variable RAM (+40) */
+    .long 0x2000105C             /* 11: CURRENT = UP+28 (FORTH-WORDLIST) (+44) */
+    .long 1                      /* 12: ORDER# = 1 (+48) */
+    .long link                   /* 13: LASTNFA = last word in ROM (+52) */
+    .long 0x20001000             /* 14: LOCSP = top of runtime locals stack (+56) */
+    .long 0                      /* 15: LOCAL# = 0 (+60) */
 

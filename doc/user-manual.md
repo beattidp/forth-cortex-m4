@@ -150,7 +150,40 @@ python3 tests/test_olimex_e407.py
 # End-to-end Flash extended dictionary tests (includes real MCU hardware resets)
 python3 tests/test_flash_dict.py --board g474 --port /dev/ttyACM0
 python3 tests/test_flash_dict.py --board e407 --port /dev/ttyUSB0
+
+# Forth 2012 SEARCH + LOCALS hardware tests (includes FLASH-SAVE + reset)
+python3 tests/test_search_locals.py --board e407 --port /dev/ttyUSB0
 ```
+
+---
+
+## 6a. Search-Order (`SEARCH`) & Locals (`LOCALS`) Quick Reference
+
+### Wordlists & Vocabularies (`SEARCH` / `SEARCH-EXT`)
+```forth
+VOCABULARY GPIO
+ALSO GPIO DEFINITIONS
+: LED-ON  ... ;
+ONLY FORTH DEFINITIONS
+
+ALSO GPIO LED-ON PREVIOUS
+ORDER
+```
+Supported words: `FORTH-WORDLIST`, `WORDLIST`, `GET-CURRENT`, `SET-CURRENT`, `DEFINITIONS`, `GET-ORDER`, `SET-ORDER`, `SEARCH-WORDLIST`, `FIND`, `ALSO`, `FORTH`, `ONLY`, `ORDER`, `PREVIOUS`, `VOCABULARY`.
+
+### Local Variables (`LOCALS` / `LOCALS-EXT` + `TO`)
+```forth
+\ Forth 2012 {: init-args | zero-init-locals -- output-comment :}
+: MAC {: a b c | tmp -- r :}
+  a b * TO tmp
+  tmp c + ;
+6 7 10 MAC .  \ -> 52
+
+\ ANS 94 LOCALS| (first named receives TOS)
+: PACK LOCALS| lo hi | hi 10 * lo + ;
+7 5 PACK .    \ -> 75
+```
+Words using locals can freely use `DO`/`LOOP`/`>R`/`R>`, early `EXIT`, recursion, and `FLASH-SAVE`.
 
 ---
 

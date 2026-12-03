@@ -72,6 +72,30 @@
     head LP_WORD, "LP", douser
         .long 9 * 4
 
+/* CURRENT ( -- a-addr ) Compilation wordlist wid */
+    head CURRENT_WORD, "CURRENT", douser
+        .long 11 * 4
+
+/* ORDER# ( -- a-addr ) Number of wordlists in search order */
+    head ORDERN_WORD, "ORDER#", douser
+        .long 12 * 4
+
+/* LASTNFA ( -- a-addr ) NFA of most recently created definition */
+    head LASTNFA_WORD, "LASTNFA", douser
+        .long 13 * 4
+
+/* LOCSP ( -- a-addr ) Runtime locals stack pointer */
+    head LOCSP_WORD, "LOCSP", douser
+        .long 14 * 4
+
+/* LOCAL# ( -- a-addr ) Compile-time active local count */
+    head LOCALN_WORD, "LOCAL#", douser
+        .long 15 * 4
+
+/* CONTEXT ( -- a-addr ) Base of 16-cell search-order stack */
+    head CONTEXT_WORD, "CONTEXT", douser
+        .long 16 * 4
+
 /* S0 ( -- a-addr ) Parameter stack top */
     head S0_WORD, "S0", docon
         .long 0x20001800
@@ -384,24 +408,168 @@
     head IMMEDQ, "IMMED?", docolon
         .long ONEMINUS, CFETCH, EXIT
 
+/* SEARCH-WORDLIST ( c-addr u wid -- 0 | xt 1 | xt -1 )
+ * Search a single wordlist for (c-addr u)
+ */
+    head SEARCH_WL, "SEARCH-WORDLIST", docolon
+        .long FETCH
+1:      /* stack: c-addr u nfa */
+        .long DUP, QBRANCH, 4f
+        .long DUP, CFETCH
+        .long ROT, DUP, TOR
+        .long EQUAL, QBRANCH, 5f
+        .long TWODUP, CHARPLUS, RFETCH, SEQUAL
+        .long ZEROEQUAL, QBRANCH, 5f
+        /* Match found: stack is c-addr nfa, R: u */
+        .long RFROM, DROP, NIP
+        .long DUP, NFATOCFA, SWOP, IMMEDQ
+        .long QBRANCH, 3f
+        .long LIT, 1, EXIT
+3:      .long LIT, -1, EXIT
+5:      /* Mismatch: stack is c-addr nfa, R: u */
+        .long RFROM, SWOP
+        .long NFATOLFA, FETCH, BRANCH, 1b
+4:      /* Not found: stack is c-addr u 0 */
+        .long NIP, NIP, EXIT
+
 /* FIND ( c-addr -- c-addr 0 | xt 1 | xt -1 )
- * Searches dictionary from LATEST backward
+ * Searches wordlists in CONTEXT from top (ORDER#-1) down to 0
  */
     head FIND, "FIND", docolon
-        .long LATEST_WORD, FETCH
-1:      /* stack: c-addr nfa */
-        .long DUP, QBRANCH, 4f  /* 0 means reached end of dictionary */
-        .long TWODUP, OVERR, CFETCH, CHARPLUS, SEQUAL
-        .long ZEROEQUAL, QBRANCH, 2f
-        /* Match found! */
-        .long NIP, DUP, NFATOCFA, SWOP, IMMEDQ
-        .long QBRANCH, 3f
-        .long LIT, 1, EXIT      /* immediate word */
-3:      .long LIT, -1, EXIT     /* normal word */
-2:      /* No match, follow link to previous word */
-        .long NFATOLFA, FETCH, BRANCH, 1b
-4:      /* Not found */
-        .long DROP, LIT, 0, EXIT
+        .long ORDERN_WORD, FETCH
+1:      /* stack: c-addr i */
+        .long DUP, QBRANCH, 4f
+        .long ONEMINUS
+        .long TWODUP, CELLS_WORD, CONTEXT_WORD, PLUS, FETCH
+        .long SWOP, COUNT, ROT, SEARCH_WL
+        .long QDUP, QBRANCH, 1b
+        /* Found: stack is c-addr i xt flag */
+        .long TOR, TOR, TWODROP, RFROM, RFROM, EXIT
+4:      /* Not found: stack is c-addr 0 */
+        .long EXIT
+
+/* SEARCH-ORDER WORD SET (ANS 94 / Forth 2012) ====================== */
+
+/* FORTH-WORDLIST ( -- wid ) Return wid of the standard Forth wordlist */
+    head FORTH_WL, "FORTH-WORDLIST", docolon
+        .long LATEST_WORD, EXIT
+
+/* WORDLIST ( -- wid ) Create a new empty wordlist */
+    head WORDLIST_WORD, "WORDLIST", docolon
+        .long ALIGN_WORD, HERE_WORD, LIT, 0, COMMA_WORD, EXIT
+
+/* GET-CURRENT ( -- wid ) Return compilation wordlist */
+    head GET_CURRENT, "GET-CURRENT", docolon
+        .long CURRENT_WORD, FETCH, EXIT
+
+/* SET-CURRENT ( wid -- ) Set compilation wordlist */
+    head SET_CURRENT, "SET-CURRENT", docolon
+        .long CURRENT_WORD, STORE, EXIT
+
+/* DEFINITIONS ( -- ) Make top of search order the compilation wordlist */
+    head DEFINITIONS_WORD, "DEFINITIONS", docolon
+        .long ORDERN_WORD, FETCH, DUP, QBRANCH, 1f
+        .long ONEMINUS, CELLS_WORD, CONTEXT_WORD, PLUS, FETCH
+        .long SET_CURRENT, EXIT
+1:      .long DROP, EXIT
+
+/* GET-ORDER ( -- widn ... wid1 n ) Push search order bottom-to-top + count */
+    head GET_ORDER, "GET-ORDER", docolon
+        .long ORDERN_WORD, FETCH, DUP, QBRANCH, 2f
+        .long LIT, 0, XDO
+1:      .long CONTEXT_WORD, II, CELLS_WORD, PLUS, FETCH
+        .long XLOOP, 1b
+        .long ORDERN_WORD, FETCH
+2:      .long EXIT
+
+/* SET-ORDER ( widn ... wid1 n -- ) Replace search order (-1 = default) */
+    head SET_ORDER, "SET-ORDER", docolon
+        .long DUP, LIT, -1, EQUAL, QBRANCH, 1f
+        .long DROP, FORTH_WL, CONTEXT_WORD, STORE
+        .long LIT, 1, ORDERN_WORD, STORE, EXIT
+1:      .long DUP, LIT, 0, LIT, 17, WITHIN, ZEROEQUAL
+        .long XSQUOTE
+        .byte 6
+        .ascii "ORDER?"
+        .balign 4
+        .long QABORT
+        .long DUP, ORDERN_WORD, STORE
+2:      .long DUP, QBRANCH, 3f
+        .long ONEMINUS
+        .long SWOP, OVERR, CELLS_WORD, CONTEXT_WORD, PLUS, STORE
+        .long BRANCH, 2b
+3:      .long DROP, EXIT
+
+/* (SET-TOP) ( wid -- ) Replace top of search order with wid */
+    head SET_TOP_WL, "(SET-TOP)", docolon
+        .long ORDERN_WORD, FETCH, DUP, QBRANCH, 1f
+        .long ONEMINUS, CELLS_WORD, CONTEXT_WORD, PLUS, STORE, EXIT
+1:      .long DROP, LIT, 1, SET_ORDER, EXIT
+
+/* ONLY ( -- ) Set minimum default search order */
+    head ONLY_WORD, "ONLY", docolon
+        .long LIT, -1, SET_ORDER, EXIT
+
+/* FORTH ( -- ) Replace top of search order with FORTH-WORDLIST */
+    head FORTH_WORD, "FORTH", docolon
+        .long FORTH_WL, SET_TOP_WL, EXIT
+
+/* ALSO ( -- ) Duplicate top of search order */
+    head ALSO_WORD, "ALSO", docolon
+        .long ORDERN_WORD, FETCH, DUP, ZEROEQUAL, QBRANCH, 1f
+        .long DROP, FORTH_WL, LIT, 1, SET_ORDER, EXIT
+1:      .long DUP, LIT, 16, LESS, ZEROEQUAL
+        .long XSQUOTE
+        .byte 6
+        .ascii "ORDER?"
+        .balign 4
+        .long QABORT
+        .long DUP, ONEMINUS, CELLS_WORD, CONTEXT_WORD, PLUS, FETCH
+        .long OVERR, CELLS_WORD, CONTEXT_WORD, PLUS, STORE
+        .long ONEPLUS, ORDERN_WORD, STORE, EXIT
+
+/* PREVIOUS ( -- ) Drop top wordlist from search order */
+    head PREVIOUS_WORD, "PREVIOUS", docolon
+        .long ORDERN_WORD, FETCH, DUP, ZEROGREATER, QBRANCH, 1f
+        .long ONEMINUS, ORDERN_WORD, STORE, EXIT
+1:      .long DROP, EXIT
+
+/* .WID ( wid -- ) Print FORTH or hex wid address */
+    head DOT_WID, ".WID", docolon
+        .long DUP, FORTH_WL, EQUAL, QBRANCH, 1f
+        .long DROP, XSQUOTE
+        .byte 6
+        .ascii "FORTH "
+        .balign 4
+        .long TYPE, EXIT
+1:      .long BASE_WORD, FETCH, TOR, HEX, UDOT, RFROM, BASE_WORD, STORE, EXIT
+
+/* ORDER ( -- ) Display search order and compilation wordlist */
+    head ORDER_WORD, "ORDER", docolon
+        .long XSQUOTE
+        .byte 8
+        .ascii "Search: "
+        .balign 4
+        .long TYPE
+        .long ORDERN_WORD, FETCH
+1:      .long DUP, QBRANCH, 2f
+        .long ONEMINUS
+        .long DUP, CELLS_WORD, CONTEXT_WORD, PLUS, FETCH, DOT_WID
+        .long BRANCH, 1b
+2:      .long DROP, CR_WORD
+        .long XSQUOTE
+        .byte 9
+        .ascii "Current: "
+        .balign 4
+        .long TYPE
+        .long GET_CURRENT, DOT_WID, CR_WORD, EXIT
+
+/* VOCABULARY ( "<spaces>name" -- ) Define a named wordlist */
+    head VOCABULARY_WORD, "VOCABULARY", docolon
+        .long WORDLIST_WORD
+        .long CREATE, STORCOLON
+        .long LIT, LIT, COMMAXT, COMMA_WORD
+        .long LIT, SET_TOP_WL, COMMAXT, CEXIT, EXIT
 
 /* ' ( -- xt ) Find word in dictionary or abort */
     head TICK, "'", docolon
@@ -434,17 +602,17 @@
 
 /* HIDE ( -- ) Hide latest definition */
     head HIDE, "HIDE", docolon
-        .long LATEST_WORD, FETCH, DUP, CFETCH, LIT, 0x80, ORR_WORD
+        .long LASTNFA_WORD, FETCH, DUP, CFETCH, LIT, 0x80, ORR_WORD
         .long SWOP, CSTORE, EXIT
 
 /* REVEAL ( -- ) Reveal latest definition */
     head REVEAL, "REVEAL", docolon
-        .long LATEST_WORD, FETCH, DUP, CFETCH, LIT, 0x7F, ANDD
+        .long LASTNFA_WORD, FETCH, DUP, CFETCH, LIT, 0x7F, ANDD
         .long SWOP, CSTORE, EXIT
 
 /* IMMEDIATE ( -- ) Make last definition immediate */
     head IMMEDIATE, "IMMEDIATE", docolon
-        .long LIT, 1, LATEST_WORD, FETCH, ONEMINUS, CSTORE, EXIT
+        .long LIT, 1, LASTNFA_WORD, FETCH, ONEMINUS, CSTORE, EXIT
 
 /* [ ( -- ) Enter interpretive mode */
     immed LEFTBRACKET, "[", docolon
@@ -460,12 +628,13 @@
         .long LIT, LIT, COMMAXT, COMMA_WORD
 1:      .long EXIT
 
-/* CREATE ( -- ) Create empty dictionary entry in RAM */
+/* CREATE ( -- ) Create empty dictionary entry in CURRENT wordlist */
     head CREATE, "CREATE", docolon
         .long ALIGN_WORD
-        .long LATEST_WORD, FETCH, COMMA_WORD   /* LFA = previous LATEST */
-        .long LIT, 0, CCOMMA                   /* flags = 0 */
-        .long HERE_WORD, LATEST_WORD, STORE    /* LATEST = new NFA */
+        .long CURRENT_WORD, FETCH, FETCH, COMMA_WORD /* LFA = prev head of CURRENT */
+        .long LIT, 0, CCOMMA                         /* flags = 0 */
+        .long HERE_WORD, DUP, CURRENT_WORD, FETCH, STORE
+        .long LASTNFA_WORD, STORE                    /* LASTNFA = new NFA */
         .long BL_WORD, WORD, CFETCH, CHARPLUS, ALLOT_WORD
         .long ALIGN_WORD
         .long LIT, docreate, COMMACF, EXIT
@@ -476,14 +645,16 @@
 
 /* ; ( -- ) End a colon definition */
     immed SEMICOLON, ";", docolon
+        .long LIT, 0, LOCALN_WORD, STORE
         .long REVEAL, CEXIT, LEFTBRACKET, EXIT
 
 /* (DOES>) ( -- ) Runtime action of DOES> */
     head XDOES, "(DOES>)", docolon
-        .long RFROM, LATEST_WORD, FETCH, NFATOCFA, STORECF, EXIT
+        .long RFROM, LASTNFA_WORD, FETCH, NFATOCFA, STORECF, EXIT
 
 /* DOES> ( -- ) Change action of latest word */
     immed DOES, "DOES>", docolon
+        .long LIT, 0, LOCALN_WORD, STORE
         .long LIT, XDOES, COMMAXT
         .long LIT, dodoes, COMMACF, EXIT
 
@@ -508,7 +679,7 @@
 
 /* RECURSE ( -- ) Recurse current definition */
     immed RECURSE, "RECURSE", docolon
-        .long LATEST_WORD, FETCH, NFATOCFA, COMMAXT, EXIT
+        .long LASTNFA_WORD, FETCH, NFATOCFA, COMMAXT, EXIT
 
 /* VARIABLE ( -- ) Define a Forth variable */
     head VARIABLE, "VARIABLE", docolon
@@ -517,12 +688,128 @@
 /* CONSTANT ( n -- ) Define a Forth constant */
     head CONSTANT, "CONSTANT", docolon
         .long CREATE, COMMA_WORD
-        .long LIT, docon, LATEST_WORD, FETCH, NFATOCFA, STORECF, EXIT
+        .long LIT, docon, LASTNFA_WORD, FETCH, NFATOCFA, STORECF, EXIT
 
 /* USER ( n -- ) Define a Forth user variable */
     head USER, "USER", docolon
         .long CREATE, COMMA_WORD
-        .long LIT, douser, LATEST_WORD, FETCH, NFATOCFA, STORECF, EXIT
+        .long LIT, douser, LASTNFA_WORD, FETCH, NFATOCFA, STORECF, EXIT
+
+/* LOCALS WORD SET (ANS 94 / Forth 2012) ============================ */
+
+/* LOCAL-FIND ( c-addr u -- offset true | false )
+ * Search compile-time local table at 0x20000800 (16 x 32-byte entries)
+ */
+    head LOCAL_FIND, "LOCAL-FIND", docolon
+        .long LOCALN_WORD, FETCH, DUP, QBRANCH, 4f
+        .long LIT, 0, XDO
+1:      .long II, LIT, 5, LSHIFT, LIT, 0x20000800, PLUS
+        .long DUP, CFETCH
+        .long ROT, DUP, TOR
+        .long EQUAL, QBRANCH, 2f
+        .long TWODUP, CHARPLUS, RFETCH, SEQUAL, ZEROEQUAL, QBRANCH, 2f
+        /* Match: stack is c-addr entry, R: u */
+        .long RFROM, DROP, NIP
+        .long LIT, 31, PLUS, CFETCH, CELLS_WORD, LIT, -1
+        .long UNLOOP_WORD, EXIT
+2:      /* Mismatch: stack is c-addr entry, R: u */
+        .long DROP, RFROM
+        .long XLOOP, 1b
+        .long TWODROP, LIT, 0, EXIT
+4:      /* LOCAL# == 0: stack is c-addr u 0 */
+        .long NIP, NIP, EXIT
+
+/* (ADD-LOCAL) ( c-addr u -- ) Append local name to compile-time table */
+    head ADD_LOCAL, "(ADD-LOCAL)", docolon
+        .long LOCALN_WORD, FETCH, LIT, 16, LESS, ZEROEQUAL
+        .long XSQUOTE
+        .byte 7
+        .ascii "LOCALS?"
+        .balign 4
+        .long QABORT
+        .long DUP, LIT, 31, LESS, ZEROEQUAL
+        .long XSQUOTE
+        .byte 7
+        .ascii "LOCALS?"
+        .balign 4
+        .long QABORT
+        .long LOCALN_WORD, FETCH, LIT, 5, LSHIFT, LIT, 0x20000800, PLUS
+        .long DUP, TOR, TOCOUNTED
+        .long LOCALN_WORD, FETCH, ONEPLUS, DUP, LOCALN_WORD, STORE
+        .long RFROM, LIT, 31, PLUS, CSTORE, EXIT
+
+/* (EMIT-LALLOC) ( n_init n_total -- ) Emit (LALLOC) + packed inline param */
+    head EMIT_LALLOC, "(EMIT-LALLOC)", docolon
+        .long DUP, QBRANCH, 1f
+        .long SWOP, LIT, 16, LSHIFT, ORR_WORD
+        .long LIT, XLOCAL_ALLOC, COMMAXT, COMMA_WORD, EXIT
+1:      .long TWODROP, EXIT
+
+/* (LOCAL) ( c-addr u -- ) ANS 94 / Forth 2012 base local declarator */
+    head PAREN_LOCAL, "(LOCAL)", docolon
+        .long DUP, QBRANCH, 1f
+        .long ADD_LOCAL, EXIT
+1:      /* u = 0: finalize ANS 94 reverse-order slots and emit (LALLOC) */
+        .long TWODROP, LOCALN_WORD, FETCH, DUP, QBRANCH, 3f
+        .long DUP, LIT, 0, XDO
+2:      .long DUP, II, MINUS
+        .long II, LIT, 5, LSHIFT, LIT, 0x2000081F, PLUS, CSTORE
+        .long XLOOP, 2b
+        .long DUP, EMIT_LALLOC, EXIT
+3:      .long DROP, EXIT
+
+/* LOCALS| ( "name1" ... "namen" "|" -- ) ANS 94 LOCALS-EXT */
+    immed LOCALS_BAR, "LOCALS|", docolon
+1:      .long BL_WORD, WORD, COUNT
+        .long DUP, ZEROEQUAL, QBRANCH, 2f
+        .long TWODROP, LIT, 0, DUP, PAREN_LOCAL, EXIT
+2:      .long DUP, LIT, 1, EQUAL, QBRANCH, 3f
+        .long OVERR, CFETCH, LIT, '|', EQUAL, QBRANCH, 3f
+        .long TWODROP, LIT, 0, DUP, PAREN_LOCAL, EXIT
+3:      .long PAREN_LOCAL, BRANCH, 1b
+
+/* {: ( "a b | c -- d :}" -- ) Forth 2012 LOCALS-EXT */
+    immed BRACE_COLON, "{:", docolon
+        .long LIT, 0, LIT, 0           /* n_init=0, mode=0 */
+1:      .long BL_WORD, WORD, COUNT     /* n_init mode addr u */
+        .long DUP, ZEROEQUAL, QBRANCH, 2f
+        .long TWODROP, BRANCH, 9f
+2:      /* Check ":}" terminator */
+        .long DUP, LIT, 2, EQUAL, QBRANCH, 3f
+        .long OVERR, CFETCH, LIT, ':', EQUAL, TOR
+        .long OVERR, CHARPLUS, CFETCH, LIT, '}', EQUAL, RFROM, ANDD, QBRANCH, 3f
+        .long TWODROP, BRANCH, 9f
+3:      /* Check "|" uninitialized locals separator */
+        .long DUP, LIT, 1, EQUAL, QBRANCH, 4f
+        .long OVERR, CFETCH, LIT, '|', EQUAL, QBRANCH, 4f
+        .long TWODROP, DROP, LIT, 1, BRANCH, 1b
+4:      /* Check "--" output comment separator */
+        .long DUP, LIT, 2, EQUAL, QBRANCH, 5f
+        .long OVERR, CFETCH, LIT, '-', EQUAL, TOR
+        .long OVERR, CHARPLUS, CFETCH, LIT, '-', EQUAL, RFROM, ANDD, QBRANCH, 5f
+        .long TWODROP, DROP, LIT, 2, BRANCH, 1b
+5:      /* Identifier: dispatch on mode (stack: n_init mode addr u) */
+        .long ROT, DUP, QBRANCH, 6f           /* mode == 0: init local */
+        .long DUP, LIT, 1, EQUAL, QBRANCH, 8f /* mode != 1 -> mode == 2: comment */
+        /* mode == 1: zero-init local (stack: n_init addr u 1) */
+        .long TOR, ADD_LOCAL, RFROM, BRANCH, 1b
+6:      /* mode == 0: init local (stack: n_init addr u 0) */
+        .long TOR, ADD_LOCAL, ONEPLUS, RFROM, BRANCH, 1b
+8:      /* mode == 2: output comment, ignore (stack: n_init addr u 2) */
+        .long TOR, TWODROP, RFROM, BRANCH, 1b
+9:      /* Finish: stack is n_init mode */
+        .long DROP, LOCALN_WORD, FETCH, EMIT_LALLOC, EXIT
+
+/* TO ( x "<spaces>name" -- ) Store into a local variable */
+    immed TO_WORD, "TO", docolon
+        .long BL_WORD, WORD, COUNT, LOCAL_FIND, QBRANCH, 1f
+        .long LIT, XLOCAL_STORE, COMMAXT, COMMA_WORD, EXIT
+1:      .long LIT, -1
+        .long XSQUOTE
+        .byte 3
+        .ascii "TO?"
+        .balign 4
+        .long QABORT, EXIT
 
 /* CONTROL STRUCTURES =============================================== */
 
@@ -644,7 +931,11 @@
         .long TICKSOURCE, TWOSTORE
         .long LIT, 0, TOIN, STORE
 1:      .long BL_WORD, WORD, DUP, CFETCH, QBRANCH, 9f
-        .long FIND, QDUP, QBRANCH, 3f
+        /* In compile state with active locals, check locals before dictionary */
+        .long STATE_WORD, FETCH, LOCALN_WORD, FETCH, ANDD, QBRANCH, 2f
+        .long DUP, COUNT, LOCAL_FIND, QBRANCH, 2f
+        .long NIP, LIT, XLOCAL_FETCH, COMMAXT, COMMA_WORD, BRANCH, 1b
+2:      .long FIND, QDUP, QBRANCH, 3f
         /* Word found in dictionary: stack is xt 1 or xt -1 */
         .long LIT, 1, EQUAL, STATE_WORD, FETCH, ZEROEQUAL, ORR_WORD
         .long QBRANCH, 4f
@@ -743,6 +1034,8 @@
     head QUIT, "QUIT", docolon
         .long R0_WORD, RSP_STORE
         .long LIT, 0, STATE_WORD, STORE
+        .long LIT, 0, LOCALN_WORD, STORE
+        .long LIT, 0x20001000, LOCSP_WORD, STORE
 1:      .long TIB_WORD, DUP, TIBSIZE_WORD, ACCEPT_WORD
         .long INTERPRET
         .long STATE_WORD, FETCH, ZEROEQUAL, QBRANCH, 2f
@@ -774,9 +1067,10 @@
         .long ROT, QBRANCH, 1f, TYPE, CR_WORD, ABORT_WORD
 1:      .long TWODROP, EXIT
 
-/* WORDS ( -- ) List dictionary words across RAM and ROM */
+/* WORDS ( -- ) List words in top wordlist of search order */
     head WORDS, "WORDS", docolon
-        .long LATEST_WORD, FETCH
+        .long ORDERN_WORD, FETCH, DUP, QBRANCH, 2f
+        .long ONEMINUS, CELLS_WORD, CONTEXT_WORD, PLUS, FETCH, FETCH
 1:      .long DUP, QBRANCH, 2f
         .long DUP, COUNT, LIT, 0x7F, ANDD, TYPE, SPACE_WORD
         .long NFATOLFA, FETCH, BRANCH, 1b
