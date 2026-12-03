@@ -1276,6 +1276,9 @@ help_str_end:
 /* Include Persistent Flash Extended Dictionary Words */
 #include "forth_flash.inc"
 
+/* Include microSD HAL & Read-Only Partition Inspector */
+#include "forth_sd.inc"
+
 /* ROM DICTIONARY TAIL & USER INITIALIZATION ======================== */
 
     .balign 4
