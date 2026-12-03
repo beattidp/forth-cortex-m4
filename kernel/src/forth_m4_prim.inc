@@ -38,12 +38,12 @@ forth_cold:
     subs r2, r2, #1
     bne 2b
 
-    /* 2a. Initialize Search-Order Stack CONTEXT[0..15] at UP+64..UP+124 */
+    /* 2a. Initialize Search-Order Stack CONTEXT[0..15] at UP+64..UP+124 and HANDLER at UP+128 */
     add r0, up, #28             /* FORTH-WORDLIST wid = UP + 28 */
     str r0, [up, #64]           /* CONTEXT[0] = FORTH-WORDLIST */
     movs r3, #0
     add r1, up, #68
-    movs r2, #15
+    movs r2, #16                /* 15 CONTEXT slots + HANDLER (+128) */
 20: str r3, [r1], #4
     subs r2, r2, #1
     bne 20b
@@ -241,6 +241,27 @@ execute_word:
         str t1, [psp, #8]
         str r8, [psp]
         mov tos, t2
+        next
+
+/* 2OVER ( x1 x2 x3 x4 -- x1 x2 x3 x4 x1 x2 ) */
+    head TWOOVER, "2OVER", docode
+        ldr t1, [psp, #8]      /* x1 */
+        ldr t2, [psp, #4]      /* x2 */
+        str tos, [psp, #-4]!   /* push x4 */
+        str t1, [psp, #-4]!    /* push x1 */
+        mov tos, t2            /* tos = x2 */
+        next
+
+/* SP@ ( -- a-addr ) Push current parameter stack pointer */
+    head PSP_FETCH, "SP@", docode
+        str tos, [psp, #-4]!
+        mov tos, psp
+        next
+
+/* RP@ ( -- a-addr ) Push current return stack pointer */
+    head RSP_FETCH, "RP@", docode
+        str tos, [psp, #-4]!
+        mov tos, rsp
         next
 
 /* RETURN STACK ===================================================== */

@@ -153,6 +153,9 @@ python3 tests/test_flash_dict.py --board e407 --port /dev/ttyUSB0
 
 # Forth 2012 SEARCH + LOCALS hardware tests (includes FLASH-SAVE + reset)
 python3 tests/test_search_locals.py --board e407 --port /dev/ttyUSB0
+
+# 100% CORE + EXCEPTION hardware tests
+python3 tests/test_core_exception.py --port /dev/ttyUSB0
 ```
 
 ---

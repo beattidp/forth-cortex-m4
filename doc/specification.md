@@ -105,6 +105,7 @@ Each trampoline executes `ldr.w pc, [pc]; .long <target>` without altering `LR`,
 | 14 | `+56` | `LOCSP` | `0x20001000` |
 | 15 | `+60` | `LOCAL#` | `0` |
 | 16–31 | `+64..+124` | `CONTEXT[0..15]` | `CONTEXT[0] = FORTH-WORDLIST`, rest `0` |
+| 32 | `+128` | `HANDLER` | `0` (active `CATCH` exception frame on `RSP`) |
 
 ### Flash Layout
 | Address Range | Size | Contents |

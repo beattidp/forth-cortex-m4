@@ -96,6 +96,10 @@
     head CONTEXT_WORD, "CONTEXT", douser
         .long 16 * 4
 
+/* HANDLER ( -- a-addr ) Active CATCH exception frame on RSP (0 = none) */
+    head HANDLER_WORD, "HANDLER", douser
+        .long 32 * 4
+
 /* S0 ( -- a-addr ) Parameter stack top */
     head S0_WORD, "S0", docon
         .long 0x20001800
@@ -1036,6 +1040,7 @@
         .long LIT, 0, STATE_WORD, STORE
         .long LIT, 0, LOCALN_WORD, STORE
         .long LIT, 0x20001000, LOCSP_WORD, STORE
+        .long LIT, 0, HANDLER_WORD, STORE
 1:      .long TIB_WORD, DUP, TIBSIZE_WORD, ACCEPT_WORD
         .long INTERPRET
         .long STATE_WORD, FETCH, ZEROEQUAL, QBRANCH, 2f
@@ -1052,20 +1057,178 @@
         ldr tos, [psp], #4
         next
 
-/* ABORT ( -- ) Reset data stack and QUIT */
-    head ABORT_WORD, "ABORT", docolon
-        .long S0_WORD, PSP_STORE, QUIT, EXIT
-
 /* PSP! ( a-addr -- ) Set parameter stack pointer */
     head PSP_STORE, "SP!", docode
         mov psp, tos
         movs tos, #0
         next
 
-/* ?ABORT ( flag c-addr u -- ) */
-    head QABORT, "?ABORT", docolon
-        .long ROT, QBRANCH, 1f, TYPE, CR_WORD, ABORT_WORD
+/* DEPTH ( -- +n ) Number of single-cell items on parameter stack */
+    head DEPTH_WORD, "DEPTH", docolon
+        .long PSP_FETCH, S0_WORD, SWOP, MINUS
+        .long TWOSLASH, TWOSLASH, ONEMINUS, EXIT
+
+/* MOVE ( addr1 addr2 u -- ) Copy u address units handling overlap */
+    head MOVE_WORD, "MOVE", docolon
+        .long TOR, TWODUP, ULESS, QBRANCH, 1f
+        .long RFROM, CMOVEUP, EXIT
+1:      .long RFROM, CMOVE, EXIT
+
+/* EXCEPTION WORD SET (ANS 94 / Forth 2012) ========================= */
+
+/* CATCH ( i*x xt -- j*x 0 | i*x n ) Execute xt with exception frame */
+    head CATCH_WORD, "CATCH", docolon
+        .long PSP_FETCH, TOR           /* R: sp_saved */
+        .long LOCSP_WORD, FETCH, TOR   /* R: sp_saved locsp_saved */
+        .long HANDLER_WORD, FETCH, TOR /* R: sp_saved locsp_saved prev_handler */
+        .long RSP_FETCH, HANDLER_WORD, STORE
+        .long EXECUTE
+        .long RFROM, HANDLER_WORD, STORE
+        .long RFROM, DROP              /* drop locsp_saved */
+        .long RFROM, DROP              /* drop sp_saved */
+        .long LIT, 0, EXIT
+
+/* THROW ( k*x n -- k*x | i*x n ) Raise exception n (0 = no-op) */
+    head THROW_WORD, "THROW", docolon
+        .long QDUP, QBRANCH, 9f
+        .long HANDLER_WORD, FETCH, QBRANCH, 1f
+        /* Caught by active CATCH frame */
+        .long HANDLER_WORD, FETCH, RSP_STORE
+        .long RFROM, HANDLER_WORD, STORE
+        .long RFROM, LOCSP_WORD, STORE
+        .long RFROM, SWOP, TOR         /* R: n; TOS = sp_saved */
+        .long PSP_STORE, DROP          /* restore PSP; pop saved xt slot */
+        .long RFROM, NIP, EXIT         /* replace xt slot with n */
+1:      /* Uncaught exception */
+        .long DUP, LIT, -1, EQUAL, OVERR, LIT, -2, EQUAL, ORR_WORD, QBRANCH, 2f
+        .long DROP, S0_WORD, PSP_STORE, QUIT, EXIT
+2:      .long XSQUOTE
+        .byte 6
+        .ascii "THROW "
+        .balign 4
+        .long TYPE, DOT, CR_WORD
+        .long S0_WORD, PSP_STORE, QUIT, EXIT
+9:      .long EXIT
+
+/* ABORT ( -- ) Perform -1 THROW (or reset stacks & QUIT if uncaught) */
+    head ABORT_WORD, "ABORT", docolon
+        .long LIT, -1, THROW_WORD, EXIT
+
+/* (ABORT") ( flag c-addr u -- ) Runtime for ABORT" */
+    head XABORTQ, "(ABORT\")", docolon
+        .long ROT, QBRANCH, 1f
+        .long HANDLER_WORD, FETCH, QBRANCH, 2f
+        .long TWODROP, LIT, -2, THROW_WORD, EXIT
+2:      .long TYPE, CR_WORD, LIT, -2, THROW_WORD, EXIT
 1:      .long TWODROP, EXIT
+
+/* ABORT" ( "ccc<quote>" -- ) Compile conditional abort with message */
+    immed ABORTQ, "ABORT\"", docolon
+        .long SQUOTE
+        .long LIT, XABORTQ, COMMAXT, EXIT
+
+/* ?ABORT ( flag c-addr u -- ) Internal abort helper */
+    head QABORT, "?ABORT", docolon
+        .long XABORTQ, EXIT
+
+/* ENV= ( c-addr1 u1 c-addr2 u2 -- c-addr1 u1 flag ) Helper for ENVIRONMENT? */
+    head ENV_EQ, "ENV=", docolon
+        .long TOR
+        .long OVERR, RFETCH, EQUAL, QBRANCH, 1f
+        .long ROT, DUP, TOR
+        .long SWOP, ROT, DUP, TOR
+        .long SEQUAL, ZEROEQUAL
+        .long RFROM, RFROM, SWOP, ROT
+        .long RFROM, DROP, EXIT
+1:      .long RFROM, DROP, DROP, LIT, 0, EXIT
+
+/* ENVIRONMENT? ( c-addr u -- false | i*x true ) Query system environment */
+    head ENVIRONMENTQ, "ENVIRONMENT?", docolon
+        .long XSQUOTE
+        .byte 17
+        .ascii "ADDRESS-UNIT-BITS"
+        .balign 4
+        .long ENV_EQ, QBRANCH, 1f
+        .long TWODROP, LIT, 8, TRUE_WORD, EXIT
+1:      .long XSQUOTE
+        .byte 7
+        .ascii "FLOORED"
+        .balign 4
+        .long ENV_EQ, QBRANCH, 2f
+        .long TWODROP, FALSE_WORD, TRUE_WORD, EXIT
+2:      .long XSQUOTE
+        .byte 8
+        .ascii "MAX-CHAR"
+        .balign 4
+        .long ENV_EQ, QBRANCH, 3f
+        .long TWODROP, LIT, 255, TRUE_WORD, EXIT
+3:      .long XSQUOTE
+        .byte 5
+        .ascii "MAX-N"
+        .balign 4
+        .long ENV_EQ, QBRANCH, 4f
+        .long TWODROP, LIT, 0x7FFFFFFF, TRUE_WORD, EXIT
+4:      .long XSQUOTE
+        .byte 5
+        .ascii "MAX-U"
+        .balign 4
+        .long ENV_EQ, QBRANCH, 5f
+        .long TWODROP, LIT, -1, TRUE_WORD, EXIT
+5:      .long XSQUOTE
+        .byte 15
+        .ascii "/COUNTED-STRING"
+        .balign 4
+        .long ENV_EQ, QBRANCH, 6f
+        .long TWODROP, LIT, 255, TRUE_WORD, EXIT
+6:      .long XSQUOTE
+        .byte 5
+        .ascii "/HOLD"
+        .balign 4
+        .long ENV_EQ, QBRANCH, 7f
+        .long TWODROP, LIT, 1024, TRUE_WORD, EXIT
+7:      .long XSQUOTE
+        .byte 4
+        .ascii "/PAD"
+        .balign 4
+        .long ENV_EQ, QBRANCH, 8f
+        .long TWODROP, LIT, 1024, TRUE_WORD, EXIT
+8:      .long XSQUOTE
+        .byte 11
+        .ascii "STACK-CELLS"
+        .balign 4
+        .long ENV_EQ, QBRANCH, 9f
+        .long TWODROP, LIT, 128, TRUE_WORD, EXIT
+9:      .long XSQUOTE
+        .byte 18
+        .ascii "RETURN-STACK-CELLS"
+        .balign 4
+        .long ENV_EQ, QBRANCH, 10f
+        .long TWODROP, LIT, 512, TRUE_WORD, EXIT
+10:     .long XSQUOTE
+        .byte 4
+        .ascii "CORE"
+        .balign 4
+        .long ENV_EQ, QBRANCH, 11f
+        .long TWODROP, TRUE_WORD, TRUE_WORD, EXIT
+11:     .long XSQUOTE
+        .byte 9
+        .ascii "EXCEPTION"
+        .balign 4
+        .long ENV_EQ, QBRANCH, 12f
+        .long TWODROP, TRUE_WORD, TRUE_WORD, EXIT
+12:     .long XSQUOTE
+        .byte 12
+        .ascii "SEARCH-ORDER"
+        .balign 4
+        .long ENV_EQ, QBRANCH, 13f
+        .long TWODROP, TRUE_WORD, TRUE_WORD, EXIT
+13:     .long XSQUOTE
+        .byte 6
+        .ascii "LOCALS"
+        .balign 4
+        .long ENV_EQ, QBRANCH, 14f
+        .long TWODROP, TRUE_WORD, TRUE_WORD, EXIT
+14:     .long TWODROP, FALSE_WORD, EXIT
 
 /* WORDS ( -- ) List words in top wordlist of search order */
     head WORDS, "WORDS", docolon
