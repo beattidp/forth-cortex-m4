@@ -100,6 +100,34 @@
     head HANDLER_WORD, "HANDLER", douser
         .long 32 * 4
 
+/* BLK ( -- a-addr ) Current block number being interpreted (0 = console/EVALUATE) */
+    head BLK_WORD, "BLK", douser
+        .long 33 * 4
+
+/* SCR ( -- a-addr ) Most recently LISTed block number */
+    head SCR_WORD, "SCR", douser
+        .long 34 * 4
+
+/* CURBUF ( -- a-addr ) Pointer to most recently referenced block cache descriptor */
+    head CURBUF_WORD, "CURBUF", douser
+        .long 35 * 4
+
+/* BLKAGE ( -- a-addr ) Monotonic LRU counter for block cache */
+    head BLKAGE_WORD, "BLKAGE", douser
+        .long 36 * 4
+
+/* BLOCK-OFFSET ( -- a-addr ) Starting 512-byte SD LBA for Forth block 0 */
+    head BLKOFF_WORD, "BLOCK-OFFSET", douser
+        .long 37 * 4
+
+/* 'BLK-READ ( -- a-addr ) Vectored block read XT ( addr blk -- ior ) */
+    head BLK_RD_XT, "'BLK-READ", douser
+        .long 38 * 4
+
+/* 'BLK-WRITE ( -- a-addr ) Vectored block write XT ( addr blk -- ior ) */
+    head BLK_WR_XT, "'BLK-WRITE", douser
+        .long 39 * 4
+
 /* S0 ( -- a-addr ) Parameter stack top */
     head S0_WORD, "S0", docon
         .long 0x20001800
@@ -600,9 +628,12 @@
     immed DOTPAREN, ".(", docolon
         .long LIT, ')', WORD, COUNT, TYPE, EXIT
 
-/* \ ( -- ) Skip rest of line */
+/* \ ( -- ) Skip rest of line (or to next 64-char boundary when BLK @ > 0) */
     immed BACKSLASH, "\\", docolon
-        .long TICKSOURCE, CELLPLUS, FETCH, TOIN, STORE, EXIT
+        .long BLK_WORD, FETCH, QBRANCH, 1f
+        .long TOIN, FETCH, LIT, 64, SLASH, ONEPLUS, LIT, 64, STAR
+        .long LIT, 1024, MIN_WORD, TOIN, STORE, EXIT
+1:      .long TICKSOURCE, CELLPLUS, FETCH, TOIN, STORE, EXIT
 
 /* HIDE ( -- ) Hide latest definition */
     head HIDE, "HIDE", docolon
@@ -956,11 +987,14 @@
 9:      /* End of line reached: drop c-addr and exit */
         .long DROP, EXIT
 
-/* EVALUATE ( c-addr u -- ) Evaluate string in memory */
+/* EVALUATE ( c-addr u -- ) Evaluate string in memory (saves/restores BLK) */
     head EVALUATE, "EVALUATE", docolon
         .long TICKSOURCE, TWOFETCH, TOR, TOR
         .long TOIN, FETCH, TOR
+        .long BLK_WORD, FETCH, TOR
+        .long LIT, 0, BLK_WORD, STORE
         .long INTERPRET
+        .long RFROM, BLK_WORD, STORE
         .long RFROM, TOIN, STORE
         .long RFROM, RFROM, TICKSOURCE, TWOSTORE
         .long EXIT
@@ -1041,6 +1075,7 @@
         .long LIT, 0, LOCALN_WORD, STORE
         .long LIT, 0x20001000, LOCSP_WORD, STORE
         .long LIT, 0, HANDLER_WORD, STORE
+        .long LIT, 0, BLK_WORD, STORE
 1:      .long TIB_WORD, DUP, TIBSIZE_WORD, ACCEPT_WORD
         .long INTERPRET
         .long STATE_WORD, FETCH, ZEROEQUAL, QBRANCH, 2f
@@ -1228,7 +1263,19 @@
         .balign 4
         .long ENV_EQ, QBRANCH, 14f
         .long TWODROP, TRUE_WORD, TRUE_WORD, EXIT
-14:     .long TWODROP, FALSE_WORD, EXIT
+14:     .long XSQUOTE
+        .byte 5
+        .ascii "BLOCK"
+        .balign 4
+        .long ENV_EQ, QBRANCH, 15f
+        .long TWODROP, TRUE_WORD, TRUE_WORD, EXIT
+15:     .long XSQUOTE
+        .byte 9
+        .ascii "BLOCK-EXT"
+        .balign 4
+        .long ENV_EQ, QBRANCH, 16f
+        .long TWODROP, TRUE_WORD, TRUE_WORD, EXIT
+16:     .long TWODROP, FALSE_WORD, EXIT
 
 /* WORDS ( -- ) List words in top wordlist of search order */
     head WORDS, "WORDS", docolon
@@ -1278,6 +1325,9 @@ help_str_end:
 
 /* Include microSD HAL & Read-Only Partition Inspector */
 #include "forth_sd.inc"
+
+/* Include Forth 2012 BLOCK & BLOCK-EXT Word Sets */
+#include "forth_block.inc"
 
 /* ROM DICTIONARY TAIL & USER INITIALIZATION ======================== */
 

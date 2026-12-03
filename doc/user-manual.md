@@ -156,6 +156,10 @@ python3 tests/test_search_locals.py --board e407 --port /dev/ttyUSB0
 
 # 100% CORE + EXCEPTION hardware tests
 python3 tests/test_core_exception.py --port /dev/ttyUSB0
+
+# Olimex STM32-E407 microSD SDIO probe & Forth 2012 BLOCK/BLOCK-EXT tests
+python3 tests/test_sd_probe.py --port /dev/ttyUSB0
+python3 tests/test_sd_block.py --port /dev/ttyUSB0
 ```
 
 ---

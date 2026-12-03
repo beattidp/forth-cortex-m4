@@ -348,13 +348,13 @@ forth_flash_save_impl:
     movs  r0, #2                /* Flash full */
     b     .Lsave_exit
 8:
-    /* Check staging buffer fits between ALIGN8(ram_here) and RELOC_TAB_BASE */
+    /* Check staging buffer fits between ALIGN8(ram_here) and 0x20015FC0 (Block Cache) */
     ldr   r1, [sp, #4]          /* ram_here */
     adds  r1, r1, #7
     bics  r1, r1, #7            /* staging_base */
     str   r1, [sp, #28]
     adds  r3, r1, r2            /* staging_end = staging_base + total_len */
-    mov32 r0, RELOC_TAB_BASE
+    mov32 r0, 0x20015FC0
     cmp   r3, r0
     bls   9f
     movs  r0, #2                /* Staging overflow */

@@ -12,8 +12,8 @@
  *   SD_BUF1 = 0x20016200 (512 bytes: GPT / BSD disklabel)
  */
 
-    .equ SD_BUF0, 0x20016000
-    .equ SD_BUF1, 0x20016200
+    .equ SD_BUF0, 0x20017000
+    .equ SD_BUF1, 0x20017200
 
 /* Weak fallback stubs for boards without SDIO hardware (e.g. Nucleo-G474RE) */
     .weak sd_init

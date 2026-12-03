@@ -38,15 +38,28 @@ forth_cold:
     subs r2, r2, #1
     bne 2b
 
-    /* 2a. Initialize Search-Order Stack CONTEXT[0..15] at UP+64..UP+124 and HANDLER at UP+128 */
+    /* 2a. Initialize Search-Order CONTEXT[0..15] (+64..+124), HANDLER (+128), BLOCK state (+132..+156) */
     add r0, up, #28             /* FORTH-WORDLIST wid = UP + 28 */
     str r0, [up, #64]           /* CONTEXT[0] = FORTH-WORDLIST */
     movs r3, #0
     add r1, up, #68
-    movs r2, #16                /* 15 CONTEXT slots + HANDLER (+128) */
+    movs r2, #23                /* 15 CONTEXT + HANDLER + BLK + SCR + CURBUF + BLKAGE + BLKOFF + 2 XTs */
 20: str r3, [r1], #4
     subs r2, r2, #1
     bne 20b
+    /* Default BLOCK-OFFSET = 2048 (safe inside Partition 1) & vectored SD block I/O XTs */
+    mov32 r0, 2048
+    str r0, [up, #148]          /* BLKOFF = 2048 */
+    mov32 r0, SD_BLK_READ
+    str r0, [up, #152]          /* 'BLK-READ = (SD-BLK-READ) */
+    mov32 r0, SD_BLK_WRITE
+    str r0, [up, #156]          /* 'BLK-WRITE = (SD-BLK-WRITE) */
+    /* Zero 64-byte Block Cache Descriptor Table at 0x20015FC0..0x20015FFF */
+    mov32 r1, 0x20015FC0
+    movs r2, #16
+21: str r3, [r1], #4
+    subs r2, r2, #1
+    bne 21b
 
     /* 2b. Discover valid Flash Extended Dictionary at 0x08010000 */
     mov32 r0, 0x08010000        /* FLASH_DICT_BASE */

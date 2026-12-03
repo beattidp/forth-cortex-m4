@@ -81,8 +81,10 @@ Each trampoline executes `ldr.w pc, [pc]; .long <target>` without altering `LR`,
 | `0x20001600`–`0x200017FF` | 512 B | Loop Leave Stack (`LP`) |
 | `0x20001800` (top) | — | Parameter Stack (`PSP`, grows downward) |
 | `0x20002000` (top) | — | Return Stack (`RSP`, grows downward) |
-| `0x20002000`–`0x20016FFF` | 84 KB | RAM Dictionary (`DP`) & `FLASH-SAVE` Staging Buffer |
-| `0x20017000`–`0x20017FFF` | 4 KB | `FLASH-SAVE` 2-Pass Relocation Map (256 words × 16 B) |
+| `0x20002000`–`0x20015FBF` | ~80 KB | RAM Dictionary (`DP`) & `FLASH-SAVE` Staging Buffer |
+| `0x20015FC0`–`0x20015FFF` | 64 B | 4-Slot Block Cache Descriptors (`blk_num`, `flags`, `age`, `buf_addr`) |
+| `0x20016000`–`0x20016FFF` | 4 KB | 4 × 1024-byte Forth Block Buffers (`BLOCK`/`BUFFER`) |
+| `0x20017000`–`0x20017FFF` | 4 KB | `FLASH-SAVE` Relocation Map / `SD-PROBE` Scratch Sectors |
 | `0x20018000`–`0x2001DFFF` | 24 KB | Writable Flashed Variable Area (`VDP`) |
 | `0x2001E000`–`0x2001FFFF` | 8 KB | Hardware Main Stack (`MSP`, top `0x20020000`) |
 
@@ -106,6 +108,13 @@ Each trampoline executes `ldr.w pc, [pc]; .long <target>` without altering `LR`,
 | 15 | `+60` | `LOCAL#` | `0` |
 | 16–31 | `+64..+124` | `CONTEXT[0..15]` | `CONTEXT[0] = FORTH-WORDLIST`, rest `0` |
 | 32 | `+128` | `HANDLER` | `0` (active `CATCH` exception frame on `RSP`) |
+| 33 | `+132` | `BLK` | `0` (current block being interpreted; `0` = console/`EVALUATE`) |
+| 34 | `+136` | `SCR` | `0` (most recently `LIST`ed block number) |
+| 35 | `+140` | `CURBUF` | `0` (pointer to most recently referenced block cache descriptor) |
+| 36 | `+144` | `BLKAGE` | `0` (monotonic LRU counter) |
+| 37 | `+148` | `BLOCK-OFFSET` | `2048` (starting 512-byte SD LBA for Forth block 0) |
+| 38 | `+152` | `'BLK-READ` | `(SD-BLK-READ)` XT `( addr blk -- ior )` |
+| 39 | `+156` | `'BLK-WRITE` | `(SD-BLK-WRITE)` XT `( addr blk -- ior )` |
 
 ### Flash Layout
 | Address Range | Size | Contents |

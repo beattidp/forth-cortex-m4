@@ -129,12 +129,19 @@ sd_send_cmd:
 
 /* ===================================================================
  * sd_get_info() -> r0 = &sd_state
+ * Invalidates sd_state.init if RCC_APB2ENR.SDIOEN == 0 (warm MCU reset).
  * =================================================================== */
     .global sd_get_info
     .thumb_func
 sd_get_info:
     mov32 r0, sd_state
-    bx    lr
+    mov32 r1, RCC_APB2ENR
+    ldr   r2, [r1]
+    tst   r2, #(1 << 11)        /* SDIOEN still enabled? */
+    bne   1f
+    movs  r2, #0
+    str   r2, [r0, #0]          /* clear stale SRAM init magic after warm reset */
+1:  bx    lr
 
 /* ===================================================================
  * sd_init() -> r0 (0 = OK, negative = error)
