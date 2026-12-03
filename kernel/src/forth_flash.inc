@@ -348,13 +348,18 @@ forth_flash_save_impl:
     movs  r0, #2                /* Flash full */
     b     .Lsave_exit
 8:
+#if ENABLE_BLOCK
     /* Check staging buffer fits between ALIGN8(ram_here) and 0x20015FC0 (Block Cache) */
+    mov32 r0, 0x20015FC0
+#else
+    /* Check staging buffer fits between ALIGN8(ram_here) and RELOC_TAB_BASE (84 KB) */
+    mov32 r0, RELOC_TAB_BASE
+#endif
     ldr   r1, [sp, #4]          /* ram_here */
     adds  r1, r1, #7
     bics  r1, r1, #7            /* staging_base */
     str   r1, [sp, #28]
     adds  r3, r1, r2            /* staging_end = staging_base + total_len */
-    mov32 r0, 0x20015FC0
     cmp   r3, r0
     bls   9f
     movs  r0, #2                /* Staging overflow */
@@ -612,6 +617,7 @@ forth_flash_save_impl:
     b     .Lcolon_loop
 
 .Lchk_xsquote:
+#if ENABLE_LOCALS
     /* Case A2: (LALLOC), (L@), (L!) -> copy XT + 1 raw 32-bit inline parameter cell */
     mov32 r3, XLOCAL_ALLOC
     bic   r3, r3, #1
@@ -632,6 +638,7 @@ forth_flash_save_impl:
     ldr   r1, [r0], #4          /* raw 32-bit inline param/offset */
     str   r1, [r4], #4
     b     .Lcolon_loop
+#endif
 
 .Lchk_xsquote_real:
     /* Case B: XSQUOTE -> copy XSQUOTE + inline counted string aligned to 4 bytes */

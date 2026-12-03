@@ -84,6 +84,7 @@
     head LASTNFA_WORD, "LASTNFA", douser
         .long 13 * 4
 
+#if ENABLE_LOCALS
 /* LOCSP ( -- a-addr ) Runtime locals stack pointer */
     head LOCSP_WORD, "LOCSP", douser
         .long 14 * 4
@@ -91,6 +92,7 @@
 /* LOCAL# ( -- a-addr ) Compile-time active local count */
     head LOCALN_WORD, "LOCAL#", douser
         .long 15 * 4
+#endif
 
 /* CONTEXT ( -- a-addr ) Base of 16-cell search-order stack */
     head CONTEXT_WORD, "CONTEXT", douser
@@ -100,6 +102,7 @@
     head HANDLER_WORD, "HANDLER", douser
         .long 32 * 4
 
+#if ENABLE_BLOCK
 /* BLK ( -- a-addr ) Current block number being interpreted (0 = console/EVALUATE) */
     head BLK_WORD, "BLK", douser
         .long 33 * 4
@@ -127,6 +130,7 @@
 /* 'BLK-WRITE ( -- a-addr ) Vectored block write XT ( addr blk -- ior ) */
     head BLK_WR_XT, "'BLK-WRITE", douser
         .long 39 * 4
+#endif
 
 /* S0 ( -- a-addr ) Parameter stack top */
     head S0_WORD, "S0", docon
@@ -630,10 +634,13 @@
 
 /* \ ( -- ) Skip rest of line (or to next 64-char boundary when BLK @ > 0) */
     immed BACKSLASH, "\\", docolon
+#if ENABLE_BLOCK
         .long BLK_WORD, FETCH, QBRANCH, 1f
         .long TOIN, FETCH, LIT, 64, SLASH, ONEPLUS, LIT, 64, STAR
         .long LIT, 1024, MIN_WORD, TOIN, STORE, EXIT
-1:      .long TICKSOURCE, CELLPLUS, FETCH, TOIN, STORE, EXIT
+1:
+#endif
+        .long TICKSOURCE, CELLPLUS, FETCH, TOIN, STORE, EXIT
 
 /* HIDE ( -- ) Hide latest definition */
     head HIDE, "HIDE", docolon
@@ -680,7 +687,9 @@
 
 /* ; ( -- ) End a colon definition */
     immed SEMICOLON, ";", docolon
+#if ENABLE_LOCALS
         .long LIT, 0, LOCALN_WORD, STORE
+#endif
         .long REVEAL, CEXIT, LEFTBRACKET, EXIT
 
 /* (DOES>) ( -- ) Runtime action of DOES> */
@@ -689,7 +698,9 @@
 
 /* DOES> ( -- ) Change action of latest word */
     immed DOES, "DOES>", docolon
+#if ENABLE_LOCALS
         .long LIT, 0, LOCALN_WORD, STORE
+#endif
         .long LIT, XDOES, COMMAXT
         .long LIT, dodoes, COMMACF, EXIT
 
@@ -730,6 +741,7 @@
         .long CREATE, COMMA_WORD
         .long LIT, douser, LASTNFA_WORD, FETCH, NFATOCFA, STORECF, EXIT
 
+#if ENABLE_LOCALS
 /* LOCALS WORD SET (ANS 94 / Forth 2012) ============================ */
 
 /* LOCAL-FIND ( c-addr u -- offset true | false )
@@ -845,6 +857,7 @@
         .ascii "TO?"
         .balign 4
         .long QABORT, EXIT
+#endif /* ENABLE_LOCALS */
 
 /* CONTROL STRUCTURES =============================================== */
 
@@ -966,11 +979,14 @@
         .long TICKSOURCE, TWOSTORE
         .long LIT, 0, TOIN, STORE
 1:      .long BL_WORD, WORD, DUP, CFETCH, QBRANCH, 9f
+#if ENABLE_LOCALS
         /* In compile state with active locals, check locals before dictionary */
         .long STATE_WORD, FETCH, LOCALN_WORD, FETCH, ANDD, QBRANCH, 2f
         .long DUP, COUNT, LOCAL_FIND, QBRANCH, 2f
         .long NIP, LIT, XLOCAL_FETCH, COMMAXT, COMMA_WORD, BRANCH, 1b
-2:      .long FIND, QDUP, QBRANCH, 3f
+2:
+#endif
+        .long FIND, QDUP, QBRANCH, 3f
         /* Word found in dictionary: stack is xt 1 or xt -1 */
         .long LIT, 1, EQUAL, STATE_WORD, FETCH, ZEROEQUAL, ORR_WORD
         .long QBRANCH, 4f
@@ -991,10 +1007,14 @@
     head EVALUATE, "EVALUATE", docolon
         .long TICKSOURCE, TWOFETCH, TOR, TOR
         .long TOIN, FETCH, TOR
+#if ENABLE_BLOCK
         .long BLK_WORD, FETCH, TOR
         .long LIT, 0, BLK_WORD, STORE
+#endif
         .long INTERPRET
+#if ENABLE_BLOCK
         .long RFROM, BLK_WORD, STORE
+#endif
         .long RFROM, TOIN, STORE
         .long RFROM, RFROM, TICKSOURCE, TWOSTORE
         .long EXIT
@@ -1072,10 +1092,14 @@
     head QUIT, "QUIT", docolon
         .long R0_WORD, RSP_STORE
         .long LIT, 0, STATE_WORD, STORE
+#if ENABLE_LOCALS
         .long LIT, 0, LOCALN_WORD, STORE
         .long LIT, 0x20001000, LOCSP_WORD, STORE
+#endif
         .long LIT, 0, HANDLER_WORD, STORE
+#if ENABLE_BLOCK
         .long LIT, 0, BLK_WORD, STORE
+#endif
 1:      .long TIB_WORD, DUP, TIBSIZE_WORD, ACCEPT_WORD
         .long INTERPRET
         .long STATE_WORD, FETCH, ZEROEQUAL, QBRANCH, 2f
@@ -1114,12 +1138,16 @@
 /* CATCH ( i*x xt -- j*x 0 | i*x n ) Execute xt with exception frame */
     head CATCH_WORD, "CATCH", docolon
         .long PSP_FETCH, TOR           /* R: sp_saved */
+#if ENABLE_LOCALS
         .long LOCSP_WORD, FETCH, TOR   /* R: sp_saved locsp_saved */
-        .long HANDLER_WORD, FETCH, TOR /* R: sp_saved locsp_saved prev_handler */
+#endif
+        .long HANDLER_WORD, FETCH, TOR /* R: sp_saved [locsp_saved] prev_handler */
         .long RSP_FETCH, HANDLER_WORD, STORE
         .long EXECUTE
         .long RFROM, HANDLER_WORD, STORE
+#if ENABLE_LOCALS
         .long RFROM, DROP              /* drop locsp_saved */
+#endif
         .long RFROM, DROP              /* drop sp_saved */
         .long LIT, 0, EXIT
 
@@ -1130,7 +1158,9 @@
         /* Caught by active CATCH frame */
         .long HANDLER_WORD, FETCH, RSP_STORE
         .long RFROM, HANDLER_WORD, STORE
+#if ENABLE_LOCALS
         .long RFROM, LOCSP_WORD, STORE
+#endif
         .long RFROM, SWOP, TOR         /* R: n; TOS = sp_saved */
         .long PSP_STORE, DROP          /* restore PSP; pop saved xt slot */
         .long RFROM, NIP, EXIT         /* replace xt slot with n */
@@ -1257,13 +1287,18 @@
         .balign 4
         .long ENV_EQ, QBRANCH, 13f
         .long TWODROP, TRUE_WORD, TRUE_WORD, EXIT
-13:     .long XSQUOTE
+13:
+#if ENABLE_LOCALS
+        .long XSQUOTE
         .byte 6
         .ascii "LOCALS"
         .balign 4
         .long ENV_EQ, QBRANCH, 14f
         .long TWODROP, TRUE_WORD, TRUE_WORD, EXIT
-14:     .long XSQUOTE
+#endif
+14:
+#if ENABLE_BLOCK
+        .long XSQUOTE
         .byte 5
         .ascii "BLOCK"
         .balign 4
@@ -1275,6 +1310,7 @@
         .balign 4
         .long ENV_EQ, QBRANCH, 16f
         .long TWODROP, TRUE_WORD, TRUE_WORD, EXIT
+#endif
 16:     .long TWODROP, FALSE_WORD, EXIT
 
 /* WORDS ( -- ) List words in top wordlist of search order */
@@ -1320,14 +1356,20 @@ help_str_end:
         .long LATEST_WORD, FETCH, UINIT_WORD, LIT, 7 * 4, PLUS, STORE
         .long EXIT
 
+#if ENABLE_FLASH_DICT
 /* Include Persistent Flash Extended Dictionary Words */
 #include "forth_flash.inc"
+#endif
 
+#if ENABLE_SD
 /* Include microSD HAL & Read-Only Partition Inspector */
 #include "forth_sd.inc"
+#endif
 
+#if ENABLE_BLOCK
 /* Include Forth 2012 BLOCK & BLOCK-EXT Word Sets */
 #include "forth_block.inc"
+#endif
 
 /* ROM DICTIONARY TAIL & USER INITIALIZATION ======================== */
 

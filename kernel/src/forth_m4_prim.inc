@@ -47,6 +47,7 @@ forth_cold:
 20: str r3, [r1], #4
     subs r2, r2, #1
     bne 20b
+#if ENABLE_BLOCK
     /* Default BLOCK-OFFSET = 2048 (safe inside Partition 1) & vectored SD block I/O XTs */
     mov32 r0, 2048
     str r0, [up, #148]          /* BLKOFF = 2048 */
@@ -60,7 +61,9 @@ forth_cold:
 21: str r3, [r1], #4
     subs r2, r2, #1
     bne 21b
+#endif
 
+#if ENABLE_FLASH_DICT
     /* 2b. Discover valid Flash Extended Dictionary at 0x08010000 */
     mov32 r0, 0x08010000        /* FLASH_DICT_BASE */
     ldr r1, [r0, #0]            /* MAGIC */
@@ -85,6 +88,7 @@ forth_cold:
     str r3, [r1], #4
     b 3b
 4:
+#endif
 
     /* 3. Initialize Parameter and Return Stacks */
     mov32 psp, 0x20001800     /* Parameter stack grows down */
@@ -874,6 +878,7 @@ qbranch_word:
 4:      movs tos, #-1          /* s1 < s2 */
         next
 
+#if ENABLE_LOCALS
 /* LOCALS RUNTIME PRIMITIVES ======================================== */
 
 /* (LALLOC) ( x1 ... xn -- ) Allocate local frame on LOCSP and push cleanup trampoline */
@@ -937,6 +942,7 @@ lfree_trampoline:
         str tos, [t1, t2]
         ldr tos, [psp], #4
         next
+#endif /* ENABLE_LOCALS */
 
 /* SYSTEM =========================================================== */
 

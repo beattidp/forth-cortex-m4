@@ -84,11 +84,28 @@
 
     .text
 
+/* Build-Time Optional Word-Set Feature Flags (override via -D in platformio.ini) */
+#ifndef ENABLE_FLASH_DICT
+#define ENABLE_FLASH_DICT 1
+#endif
+#ifndef ENABLE_LOCALS
+#define ENABLE_LOCALS 1
+#endif
+#ifndef ENABLE_SD
+#define ENABLE_SD 1
+#endif
+#ifndef ENABLE_BLOCK
+#define ENABLE_BLOCK ENABLE_SD
+#endif
+#ifndef ENABLE_EDITOR
+#define ENABLE_EDITOR ENABLE_BLOCK
+#endif
+
     /* Include Primitives */
-    .include "forth_m4_prim.inc"
+#include "forth_m4_prim.inc"
 
     /* Include Architecture Dependencies */
-    .include "forth_m4_d.inc"
+#include "forth_m4_d.inc"
 
     /* Target MCU Identification for COLD Banner */
 #ifndef TARGET_MCU_NAME
