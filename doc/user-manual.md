@@ -157,10 +157,28 @@ python3 tests/test_search_locals.py --board e407 --port /dev/ttyUSB0
 # 100% CORE + EXCEPTION hardware tests
 python3 tests/test_core_exception.py --port /dev/ttyUSB0
 
-# Olimex STM32-E407 microSD SDIO probe & Forth 2012 BLOCK/BLOCK-EXT tests
+# Olimex STM32-E407 microSD SDIO probe, BLOCK/BLOCK-EXT, & VT100 Editor tests
 python3 tests/test_sd_probe.py --port /dev/ttyUSB0
 python3 tests/test_sd_block.py --port /dev/ttyUSB0
+python3 tests/test_editor.py --port /dev/ttyUSB0
 ```
+
+---
+
+## 6b. Build-Time Word-Set Flags & VT100 Block Editor (`EDIT`)
+
+Optional word sets can be omitted per board via `-D` flags in `platformio.ini`:
+- `ENABLE_FLASH_DICT` (default `1`)
+- `ENABLE_LOCALS` (default `1`)
+- `ENABLE_SD` (`1` on `olimex_e407`, `0` on `nucleo_g474re`)
+- `ENABLE_BLOCK` (defaults to `ENABLE_SD`; omitting reclaims ~4 KB Flash + 4 KB SRAM)
+- `ENABLE_EDITOR` (defaults to `ENABLE_BLOCK`)
+
+### Interactive Block Editor (`EDIT`, `WIPE`, `PAGE`, `AT-XY`)
+```forth
+20 EDIT
+```
+Keys inside `EDIT`: Arrow keys (`ESC[A/B/C/D`), printable ASCII overwrite, `Backspace`, `Enter` (next line), `Ctrl-S` (save to microSD), `Ctrl-W` (wipe block), `Ctrl-N`/`Ctrl-P` (next/prev block), `Ctrl-L` (redraw), `Ctrl-Q` (quit to REPL).
 
 ---
 

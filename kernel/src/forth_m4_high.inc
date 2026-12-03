@@ -132,6 +132,16 @@
         .long 39 * 4
 #endif
 
+#if ENABLE_EDITOR
+/* ED-ROW ( -- a-addr ) Block editor cursor row (0..15) */
+    head ED_ROW, "ED-ROW", douser
+        .long 40 * 4
+
+/* ED-COL ( -- a-addr ) Block editor cursor col (0..63) */
+    head ED_COL, "ED-COL", douser
+        .long 41 * 4
+#endif
+
 /* S0 ( -- a-addr ) Parameter stack top */
     head S0_WORD, "S0", docon
         .long 0x20001800
@@ -1311,7 +1321,13 @@
         .long ENV_EQ, QBRANCH, 16f
         .long TWODROP, TRUE_WORD, TRUE_WORD, EXIT
 #endif
-16:     .long TWODROP, FALSE_WORD, EXIT
+16:     .long XSQUOTE
+        .byte 8
+        .ascii "FACILITY"
+        .balign 4
+        .long ENV_EQ, QBRANCH, 17f
+        .long TWODROP, TRUE_WORD, TRUE_WORD, EXIT
+17:     .long TWODROP, FALSE_WORD, EXIT
 
 /* WORDS ( -- ) List words in top wordlist of search order */
     head WORDS, "WORDS", docolon
@@ -1345,10 +1361,23 @@ help_str_end:
 
 /* EXTENSIONS ======================================================= */
 
-/* AT-XY ( col row -- ) Position cursor */
+/* .N ( u -- ) Print unsigned integer with no trailing space (for ANSI CSI) */
+    head DOT_N, ".N", docolon
+        .long LIT, 0, LESSNUM, NUMS, NUMGREATER, TYPE, EXIT
+
+/* AT-XY ( col row -- ) Position VT100 cursor (0-based col, row -> 1-based ESC[r;cH) */
     head AT_XY, "AT-XY", docolon
         .long LIT, 27, EMIT, LIT, '[', EMIT
-        .long DOT, LIT, ';', EMIT, DOT, LIT, 'H', EMIT, EXIT
+        .long ONEPLUS, DOT_N, LIT, ';', EMIT
+        .long ONEPLUS, DOT_N, LIT, 'H', EMIT, EXIT
+
+/* PAGE ( -- ) Clear VT100 terminal screen and home cursor (FACILITY) */
+    head PAGE_WORD, "PAGE", docolon
+        .long XSQUOTE
+        .byte 7
+        .ascii "\x1b[2J\x1b[H"
+        .balign 4
+        .long TYPE, EXIT
 
 /* SAVEU ( -- ) Preserve current DP and LATEST into initial UINIT table */
     head SAVEU, "SAVEU", docolon
@@ -1369,6 +1398,11 @@ help_str_end:
 #if ENABLE_BLOCK
 /* Include Forth 2012 BLOCK & BLOCK-EXT Word Sets */
 #include "forth_block.inc"
+#endif
+
+#if ENABLE_EDITOR
+/* Include VT100 16x64 Full-Screen Block Editor */
+#include "forth_editor.inc"
 #endif
 
 /* ROM DICTIONARY TAIL & USER INITIALIZATION ======================== */

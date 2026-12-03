@@ -113,8 +113,10 @@ Each trampoline executes `ldr.w pc, [pc]; .long <target>` without altering `LR`,
 | 35 | `+140` | `CURBUF` | `0` (pointer to most recently referenced block cache descriptor) |
 | 36 | `+144` | `BLKAGE` | `0` (monotonic LRU counter) |
 | 37 | `+148` | `BLOCK-OFFSET` | `2048` (starting 512-byte SD LBA for Forth block 0) |
-| 38 | `+152` | `'BLK-READ` | `(SD-BLK-READ)` XT `( addr blk -- ior )` |
-| 39 | `+156` | `'BLK-WRITE` | `(SD-BLK-WRITE)` XT `( addr blk -- ior )` |
+| 38 | `+152` | `'BLK-READ` | `(SD-BLK-READ)` XT `( addr blk -- ior )` (`ENABLE_BLOCK`) |
+| 39 | `+156` | `'BLK-WRITE` | `(SD-BLK-WRITE)` XT `( addr blk -- ior )` (`ENABLE_BLOCK`) |
+| 40 | `+160` | `ED-ROW` | `0` (VT100 block editor cursor row `0..15`, `ENABLE_EDITOR`) |
+| 41 | `+164` | `ED-COL` | `0` (VT100 block editor cursor col `0..63`, `ENABLE_EDITOR`) |
 
 ### Flash Layout
 | Address Range | Size | Contents |
