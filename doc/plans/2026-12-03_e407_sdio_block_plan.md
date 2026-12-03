@@ -67,11 +67,27 @@ Implement a pure-assembly **STM32F407 SDIO microSD block driver** and **100% ANS
   - Feeds 128 × 32-bit words into `SDIO_FIFO` until `DATAEND` or error (`DCRCFAIL | DTIMEOUT | TXUNDERR`).
   - Polls `CMD13` (SEND_STATUS) until card state returns to `TRAN` (`((R1 >> 9) & 0xF) == 4`) so writes are fully committed.
 
-### 3.3 SD Card Data Safety (`BLOCK-OFFSET`)
-- Each standard Forth block is **1024 bytes = 2 × 512-byte SD sectors**:
-  $$\text{LBA}_0 = \text{BLOCK-OFFSET} + 2 \cdot u, \qquad \text{LBA}_1 = \text{LBA}_0 + 1$$
-- **`BLOCK-OFFSET`** is a Forth variable (default **`2048`**, or **`0`** if the card is dedicated to raw Forth blocks — confirm with user before writing!).
-- **`SD-INFO`** reports card type (`SDHC/SDXC` vs `SDSC`), capacity in MB, RCA, and inspects LBA 0 for an MBR signature (`0x55AA`) so the user can see immediately if the card contains an existing partition table before writing any blocks.
+### 3.3 Disk Format & Partition Detection (`SD-PROBE`) + Pluggable Block Backend
+- **Read-Only Disk & Partition Inspector (`SD-PROBE`)**: Built in pure Forth atop `SD-READ`, inspects LBA 0 and LBA 1+ without writing a byte:
+  - **MBR (LBA 0, `0x55AA` @ +510)**: Lists all 4 partition entries (type, start LBA, sector count), recognizing FAT16/FAT32 (`0x06`/`0x0B`/`0x0C`/`0x0E`), Linux (`0x83`), Raw/Non-FS (`0xDA`), Protective GPT (`0xEE`), and BSD slices (`0xA5` FreeBSD, `0xA6` OpenBSD, `0xA9` NetBSD).
+  - **GPT (LBA 1, `"EFI PART"`)**: Parses GPT header and partition entries.
+  - **BSD Disklabel (`0x82564557` `DISKMAGIC`)**: Checked both at LBA 1 (dangerously-dedicated BSD disk) and at `slice_start + 1` inside MBR `0xA5`/`0xA6`/`0xA9` slices, listing BSD partitions (`a`..`p`), offsets, sizes, and filesystem types (4.2BSD/FFS, swap, unused).
+  - **Superfloppy FAT16/FAT32**: Detects VBR directly at LBA 0 (`"FAT"`/`"FAT32"`).
+- **Raw Block Device vs. Block-File Abstraction**:
+  - `BLOCK` I/O goes through two vectored hooks (or partition-bound `BLOCK-OFFSET` + `BLOCK-LIMIT`):
+    - **Raw partition / raw disk**: `LBA = BLOCK-OFFSET + 2*u` (supports coexisting with a FAT32 or BSD partition by targeting a dedicated partition/slice).
+    - **Future FAT32 block-file**: Once FAT32 / `FILE` is added, the same `BLOCK` cache can map `BLOCK u` to a host-editable `BLOCKS.FB` file with zero changes to `BLOCK`/`BUFFER`/`LOAD`/`LIST`/`EDITOR`.
+
+### 3.4 Full-Screen VT100 Block Editor (`EDITOR` Vocabulary)
+- Leverages existing `AT-XY` (`forth_m4_high.inc`), `KEY`/`KEY?`, `SEARCH` (`VOCABULARY EDITOR`), and `LOCALS` (`{: ... :}`).
+- Adds `PAGE` (ANSI `ESC [ 2 J ESC [ H`, completing `FACILITY` base 3/3 = 100%).
+- Provides `EDIT ( u -- )`: 16×64 interactive full-screen editor over VT100 serial console with arrow-key cursor movement (`ESC [ A/B/C/D`), printable ASCII editing, `Backspace`, `Enter` (next line), `Ctrl-S` (`UPDATE` + `SAVE-BUFFERS`), `Ctrl-N`/`Ctrl-P` (next/prev block), and `Ctrl-Q` (exit).
+
+### 3.5 Phased Execution
+- **Phase A**: `sdio_e407.S` (`SD-INIT`, `SD-READ`, `SD-WRITE`, `SD-INFO`) + read-only `SD-PROBE` → inspect the live BSD-partitioned SD card on the E407 first.
+- **Phase B**: 4 KB LRU cache + 100% `BLOCK` & `BLOCK-EXT` (14/14 words), partition-aware / vectored backend.
+- **Phase C**: `PAGE` + `VOCABULARY EDITOR` (`EDIT` VT100 16×64 block editor).
+- **Phase D (Future)**: FAT32 filesystem + `FILE` word set + `BLOCKS.FB` block-file mounting.
 
 ---
 
