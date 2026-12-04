@@ -170,3 +170,25 @@ Each board provides a standalone assembly file (`boards/<board>/src/boot_<board>
 | **Flash IAP (`0x08010000`)** | Runtime `DBANK` check: 2 KB Pages 32..63 or 4 KB Pages 16..31; 64-bit ECC writes | Sector 4 (64 KB, `SNB=4`); 32-bit (`x32`) writes @ 3.3 V | Sector 4 (64 KB, `SNB=4`); 32-bit (`x32`) writes @ 3.3 V |
 | **SDIO / BLOCK** | Omitted (`ENABLE_SD=0`, `ENABLE_BLOCK=0`) | `PC8`–`PC12`, `PD2` AF12 (`48 MHz PLLQ`) | `PC8`–`PC12`, `PD2` AF12 (`48 MHz PLLQ`) |
 | **Kernel Size** | 17,324 bytes (3.3% of 512 KB) | 25,164 bytes (2.4% of 1024 KB) | 25,208 bytes (2.4% of 1024 KB) |
+
+---
+
+## 6. ANS Forth 94 (ISO/IEC 15145:1997) & Forth 2012 Standards Compliance
+
+Full E407/P407 builds include **314 ROM words**; `ENVIRONMENT?` dynamically reflects active `-D ENABLE_*` build flags.
+
+| Word Set | Base | Extension | Build Flag / Notes |
+| :--- | :---: | :---: | :--- |
+| **`CORE`** (ANS 94 & Forth 2012) | **133 / 133 (100%)** | 19/46 (ANS 94) · 18/49 (2012) | Always enabled; `FIND` is currently case-sensitive (uppercase standard names); Forth 2012 `#`/`$`/`%` prefixes not yet implemented |
+| **`EXCEPTION`** | **2 / 2 (100%)** | **2 / 2 (100%)** | Always enabled (`CATCH`, `THROW`, `ABORT`, `ABORT"`); saves/restores `LOCSP` |
+| **`SEARCH`** | **9 / 9 (100%)** | **5 / 5 (100%)** | Always enabled + `VOCABULARY` (16-deep `CONTEXT`) |
+| **`LOCALS`** | **1 / 1 (100%)** | **2 / 2 (100%)** | `ENABLE_LOCALS` (default `1`); `(LOCAL)`, `LOCALS\|`, `{: ... :}`, `TO` |
+| **`BLOCK`** | **8 / 8 (100%)** | **6 / 6 (100%)** | `ENABLE_BLOCK` (`1` on E407/P407, `0` on G474); 4 KB LRU cache + vectored `'BLK-READ`/`'BLK-WRITE` |
+| **`FACILITY`** | **3 / 3 (100%)** | 0 / 37 (0%) | Base always enabled (`AT-XY`, `KEY?`, `PAGE`) |
+| **`TOOLS`** | 2 / 5 (40%) | 2 / 21 (10%) | `?`, `WORDS`, `BYE`, `STATE` + `ENABLE_EDITOR` (`EDIT`, `WIPE`) |
+| **`STRING`** | 3 / 8 (38%) | 0 / 3 (0%) | `/STRING`, `CMOVE`, `CMOVE>` |
+| **`DOUBLE`** | 6 / 20 (30%) | 0 / 3 (0%) | `D+`, `D-`, `D<`, `DNEGATE`, `M*/`, `M+` |
+| **`FILE`** | 2 / 21 (10%) | 1 / 8 (12%) | Deferred (requires FAT32) |
+| **`FLOAT`** | 0 / 31 (0%) | 0 / 48 (0%) | Hardware FPv4-SP FPU enabled at reset; FP stack & words pending |
+| **`MEMORY`** | 0 / 3 (0%) | — | Pending (`ALLOCATE`, `FREE`, `RESIZE`) |
+| **`XCHAR`** (Forth 2012) | 0 / 10 (0%) | 2 / 11 (18%) | Pending (optional UTF-8) |

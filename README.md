@@ -6,17 +6,37 @@ Pure-assembly **CamelForth 32-bit Direct-Threaded Code (DTC)** kernel for ARM Co
 
 | Board | MCU | Frequency | Firmware Size | Console Port | Debug / Upload | Board Directory |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **ST Nucleo-G474RE** | STM32G474RET6 | 170 MHz | 12.3 KB (2.4%) | LPUART1 (`PA2`/`PA3`) @ 115200 | ST-LINK V3E (OpenOCD) | [`boards/nucleo_g474re/`](boards/nucleo_g474re/) |
-| **Olimex STM32-E407** | STM32F407ZGT6 | 168 MHz | 12.3 KB (1.2%) | USART3 (`PD8`/`PD9`) @ 115200 | Segger J-Link (JTAG) | [`boards/olimex_e407/`](boards/olimex_e407/) |
+| **ST Nucleo-G474RE** | STM32G474RET6 | 170 MHz | 17.3 KB (3.3%) | LPUART1 (`PA2`/`PA3`) @ 115200 | ST-LINK V3E (OpenOCD) | [`boards/nucleo_g474re/`](boards/nucleo_g474re/) |
+| **Olimex STM32-E407** | STM32F407ZGT6 | 168 MHz | 25.2 KB (2.4%) | USART3 (`PD8`/`PD9`) @ 115200 | Segger J-Link (JTAG) | [`boards/olimex_e407/`](boards/olimex_e407/) |
+| **Olimex STM32-P407** | STM32F407ZGT6 | 168 MHz | 25.2 KB (2.4%) | USART6 / `RS232_1` (`PC6`/`PG9`, DCE) @ 115200 | Segger J-Link (JTAG) | [`boards/olimex_p407/`](boards/olimex_p407/) |
+
+## Standards Compliance (ANS Forth 94 / ISO/IEC 15145:1997 & Forth 2012)
+
+Full E407/P407 builds contain **314 ROM words**; optional word sets can be omitted per board via `-D ENABLE_*` flags in `platformio.ini` (e.g., `ENABLE_SD=0`, `ENABLE_BLOCK=0` on Nucleo-G474RE).
+
+| Word Set | Base | Extension | Status / Build Flag |
+| :--- | :---: | :---: | :--- |
+| **`CORE`** (ANS 94 & Forth 2012) | **133 / 133 (100%)** | 19/46 (ANS 94) · 18/49 (2012) | Complete mandatory CORE (uppercase `FIND`; Forth 2012 `#`/`$`/`%` prefixes not yet added) |
+| **`EXCEPTION`** | **2 / 2 (100%)** | **2 / 2 (100%)** | Complete (`CATCH`, `THROW`, `ABORT`, `ABORT"`); unwinds `LOCSP` cleanly |
+| **`SEARCH`** | **9 / 9 (100%)** | **5 / 5 (100%)** | Complete + `VOCABULARY` (16-deep search order) |
+| **`LOCALS`** | **1 / 1 (100%)** | **2 / 2 (100%)** | Complete (`(LOCAL)`, `LOCALS\|`, Forth 2012 `{: ... :}`, `TO`); `-D ENABLE_LOCALS` |
+| **`BLOCK`** | **8 / 8 (100%)** | **6 / 6 (100%)** | Complete (4 KB LRU cache over SDIO microSD, vectored `'BLK-READ`/`'BLK-WRITE`); `-D ENABLE_BLOCK` |
+| **`FACILITY`** | **3 / 3 (100%)** | 0 / 37 (0%) | Base complete (`AT-XY`, `KEY?`, `PAGE`); `FACILITY-EXT` planned |
+| **`TOOLS`** | 2 / 5 (40%) | 2 / 21 (10%) | Has `?`, `WORDS`, `BYE`, `STATE` + VT100 `EDIT`/`WIPE`; `.S`, `DUMP`, `SEE`, `[IF]` planned |
+| **`STRING`** | 3 / 8 (38%) | 0 / 3 (0%) | Has `/STRING`, `CMOVE`, `CMOVE>` |
+| **`DOUBLE`** | 6 / 20 (30%) | 0 / 3 (0%) | Has `D+`, `D-`, `D<`, `DNEGATE`, `M*/`, `M+` |
+| **`FILE`** | 2 / 21 (10%) | 1 / 8 (12%) | Deferred (requires FAT32 over SDIO) |
+| **`FLOAT`** | 0 / 31 (0%) | 0 / 48 (0%) | Planned (hardware FPv4-SP FPU already enabled at reset) |
+| **`MEMORY`** | 0 / 3 (0%) | — | Planned (`ALLOCATE`, `FREE`, `RESIZE`) |
+| **`XCHAR`** (Forth 2012) | 0 / 10 (0%) | 2 / 11 (18%) | Low priority for bare-metal MCU |
 
 ## Key Features
-- **Pure Thumb-2 Assembly Boot & Kernel**: Zero C runtime or HAL overhead; ~12.3 KB total Flash footprint.
-- **32-bit Direct-Threaded VM**: Full ANS-inspired CamelForth core with control structures (`IF/ELSE/THEN`, `BEGIN/WHILE/REPEAT/UNTIL`, `DO/LOOP/+LOOP/LEAVE`, `CASE/OF/ENDOF/ENDCASE`), `CREATE ... DOES>`, and interactive RAM compilation.
+- **Pure Thumb-2 Assembly Boot & Kernel**: Zero C runtime or HAL overhead; 17.3–25.2 KB total Flash footprint with build-time `-D ENABLE_*` word-set selection.
+- **32-bit Direct-Threaded VM**: 100% ANS Forth 94 / Forth 2012 `CORE`, `EXCEPTION`, `SEARCH`, `LOCALS`, `BLOCK`, and `FACILITY` base, plus `CASE`/`OF`/`ENDOF`/`ENDCASE`, `CREATE ... DOES>`, and interactive RAM compilation.
 - **Persistent Flash Extended Dictionary (`0x08010000`, 64 KB)**:
-  - `FLASH-SAVE`: Relocates compiled RAM words into on-chip Flash (supports multiple incremental saves via erase-and-reprogram).
-  - `FLASH-RESET`: Erases the extended dictionary and restores the original ROM dictionary end.
-  - `FLASH-INFO`: Displays Flash dictionary usage and writable variable SRAM (`VDP`) allocation.
-  - **Writable Flashed Variables**: `VARIABLE` and `VARIABLE ... ALLOT` arrays remain writable in SRAM (`0x20018000+`) after `FLASH-SAVE` and across hardware resets.
+  - `FLASH-SAVE`, `FLASH-RESET`, `FLASH-INFO`, writable SRAM-backed flashed variables (`VDP`), and full relocation of words using `LOCALS`.
+- **microSD (SDIO) & VT100 Block Editor (STM32-E407 / STM32-P407)**:
+  - Pure-assembly STM32F407 SDIO driver (`SD-INIT`, `SD-READ`, `SD-WRITE`, `SD-INFO`), read-only `SD-PROBE` (MBR, GPT, BSD disklabel), 4 KB LRU `BLOCK`/`BLOCK-EXT` cache, and full-screen VT100 16×64 `EDIT` / `WIPE`.
 
 ## Building & Flashing
 

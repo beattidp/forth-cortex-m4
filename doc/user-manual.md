@@ -210,6 +210,21 @@ Supported words: `FORTH-WORDLIST`, `WORDLIST`, `GET-CURRENT`, `SET-CURRENT`, `DE
 ```
 Words using locals can freely use `DO`/`LOOP`/`>R`/`R>`, early `EXIT`, recursion, and `FLASH-SAVE`.
 
+## 6c. ANS Forth 94 & Forth 2012 Standards Compliance
+
+You can query supported word sets at runtime using `ENVIRONMENT?` (e.g., `: Q S" BLOCK" ENVIRONMENT? . . ; Q`):
+
+| Word Set | Base | Extension | Notes |
+| :--- | :---: | :---: | :--- |
+| **`CORE`** (ANS 94 & Forth 2012) | **133 / 133 (100%)** | 19/46 (94) · 18/49 (2012) | Standard word names are case-sensitive uppercase |
+| **`EXCEPTION`** | **2 / 2 (100%)** | **2 / 2 (100%)** | `CATCH`, `THROW`, `ABORT`, `ABORT"` |
+| **`SEARCH`** | **9 / 9 (100%)** | **5 / 5 (100%)** | Full search-order word set + `VOCABULARY` |
+| **`LOCALS`** | **1 / 1 (100%)** | **2 / 2 (100%)** | `(LOCAL)`, `LOCALS\|`, `{: ... :}`, `TO` (`ENABLE_LOCALS`) |
+| **`BLOCK`** | **8 / 8 (100%)** | **6 / 6 (100%)** | Enabled on `olimex_e407` & `olimex_p407` (`ENABLE_BLOCK=1`) |
+| **`FACILITY`** | **3 / 3 (100%)** | 0 / 37 (0%) | `AT-XY`, `KEY?`, `PAGE` |
+| **`TOOLS` / `STRING` / `DOUBLE`** | Partial (30–40%) | Partial (0–10%) | Remaining words (`DUMP`, `SEE`, `.S`, `COMPARE`, `D.`, etc.) planned |
+| **`FLOAT` / `MEMORY` / `FILE` / `XCHAR`** | 0–10% | 0–18% | Planned / optional |
+
 ---
 
 ## 7. Troubleshooting
