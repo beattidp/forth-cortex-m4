@@ -160,12 +160,13 @@ Each board provides a standalone assembly file (`boards/<board>/src/boot_<board>
 - Console I/O: `forth_tx_char(r0)`, `forth_rx_ready() -> r0`, `forth_rx_char() -> r0`.
 - Flash IAP: `flash_erase_dict(r0=byte_len) -> r0`, `flash_program_buf(r0=dst, r1=src, r2=len) -> r0`.
 
-| Specification | ST Nucleo-G474RE | Olimex STM32-E407 |
-| :--- | :--- | :--- |
-| **MCU** | STM32G474RET6 (Cortex-M4F) | STM32F407ZGT6 (Cortex-M4F) |
-| **System Clock** | 170 MHz (HSI16 + PLL, Range 1 Boost) | 168 MHz (12 MHz HSE + PLL, Scale 1) |
-| **Flash Latency** | 4 WS + Prefetch + I/D-Cache | 5 WS + Prefetch + ART I/D-Cache |
-| **Console UART** | LPUART1 (`PA2` TX / `PA3` RX, AF12), 115200 8N1 | USART3 (`PD8` TX / `PD9` RX, AF7), 115200 8N1 |
-| **Status LED** | `PA5` (Green LD2, active HIGH) | `PC13` (Green LED, active LOW) |
-| **Flash IAP (`0x08010000`)** | Runtime `DBANK` check: 2 KB Pages 32..63 or 4 KB Pages 16..31; 64-bit ECC writes | Sector 4 (64 KB, `SNB=4`); 32-bit (`x32`) writes @ 3.3 V |
-| **Kernel Size** | 12,344 bytes (2.4% of 512 KB) | 12,272 bytes (1.2% of 1024 KB) |
+| Specification | ST Nucleo-G474RE | Olimex STM32-E407 | Olimex STM32-P407 |
+| :--- | :--- | :--- | :--- |
+| **MCU** | STM32G474RET6 (Cortex-M4F) | STM32F407ZGT6 (Cortex-M4F) | STM32F407ZGT6 (Cortex-M4F) |
+| **System Clock** | 170 MHz (HSI16 + PLL, Range 1 Boost) | 168 MHz (12 MHz HSE + PLL, Scale 1) | 168 MHz (25 MHz HSE + PLL `M=25`, Scale 1) |
+| **Flash Latency** | 4 WS + Prefetch + I/D-Cache | 5 WS + Prefetch + ART I/D-Cache | 5 WS + Prefetch + ART I/D-Cache |
+| **Console UART** | LPUART1 (`PA2` TX / `PA3` RX, AF12), 115200 8N1 | USART3 (`PD8` TX / `PD9` RX, AF7), 115200 8N1 | USART6 / `RS232_1` (`PC6` TX / `PG9` RX, AF8, DCE), 115200 8N1 |
+| **Status LED** | `PA5` (Green LD2, active HIGH) | `PC13` (Green LED, active LOW) | `PE2` (`STAT1`, active HIGH) |
+| **Flash IAP (`0x08010000`)** | Runtime `DBANK` check: 2 KB Pages 32..63 or 4 KB Pages 16..31; 64-bit ECC writes | Sector 4 (64 KB, `SNB=4`); 32-bit (`x32`) writes @ 3.3 V | Sector 4 (64 KB, `SNB=4`); 32-bit (`x32`) writes @ 3.3 V |
+| **SDIO / BLOCK** | Omitted (`ENABLE_SD=0`, `ENABLE_BLOCK=0`) | `PC8`–`PC12`, `PD2` AF12 (`48 MHz PLLQ`) | `PC8`–`PC12`, `PD2` AF12 (`48 MHz PLLQ`) |
+| **Kernel Size** | 17,324 bytes (3.3% of 512 KB) | 25,164 bytes (2.4% of 1024 KB) | 25,208 bytes (2.4% of 1024 KB) |
