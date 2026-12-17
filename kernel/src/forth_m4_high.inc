@@ -1438,7 +1438,22 @@
         .long ENV_EQ, QBRANCH, 21f
         .long TWODROP, TRUE_WORD, TRUE_WORD, EXIT
 #endif
-21:     .long TWODROP, FALSE_WORD, EXIT
+21:
+#if ENABLE_STRING
+        .long XSQUOTE
+        .byte 6
+        .ascii "STRING"
+        .balign 4
+        .long ENV_EQ, QBRANCH, 22f
+        .long TWODROP, TRUE_WORD, TRUE_WORD, EXIT
+22:     .long XSQUOTE
+        .byte 10
+        .ascii "STRING-EXT"
+        .balign 4
+        .long ENV_EQ, QBRANCH, 23f
+        .long TWODROP, TRUE_WORD, TRUE_WORD, EXIT
+#endif
+23:     .long TWODROP, FALSE_WORD, EXIT
 
 /* WORDS ( -- ) List words in top wordlist of search order */
     head WORDS, "WORDS", docolon
@@ -1524,6 +1539,11 @@ help_str_end:
 #if ENABLE_DOUBLE
 /* Include ANS 94 / Forth 2012 DOUBLE & DOUBLE-EXT Word Sets */
 #include "forth_double.inc"
+#endif
+
+#if ENABLE_STRING
+/* Include ANS 94 / Forth 2012 STRING & STRING-EXT Word Sets */
+#include "forth_string.inc"
 #endif
 
 /* ROM DICTIONARY TAIL & USER INITIALIZATION ======================== */
