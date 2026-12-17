@@ -172,13 +172,13 @@ Each board provides a standalone assembly file (`boards/<board>/src/boot_<board>
 | **Status LED** | `PA5` (Green LD2, active HIGH) | `PC13` (Green LED, active LOW) | `PE2` (`STAT1`, active HIGH) |
 | **Flash IAP (`0x08010000`)** | Runtime `DBANK` check: 2 KB Pages 32..63 or 4 KB Pages 16..31; 64-bit ECC writes | Sector 4 (64 KB, `SNB=4`); 32-bit (`x32`) writes @ 3.3 V | Sector 4 (64 KB, `SNB=4`); 32-bit (`x32`) writes @ 3.3 V |
 | **SDIO / BLOCK** | Omitted (`ENABLE_SD=0`, `ENABLE_BLOCK=0`) | `PC8`–`PC12`, `PD2` AF12 (`48 MHz PLLQ`) | `PC8`–`PC12`, `PD2` AF12 (`48 MHz PLLQ`) |
-| **Kernel Size** | 17,324 bytes (3.3% of 512 KB) | 25,164 bytes (2.4% of 1024 KB) | 25,208 bytes (2.4% of 1024 KB) |
+| **Kernel Size** | 23,096 bytes (4.4% of 512 KB) | 30,932 bytes (2.9% of 1024 KB) | 30,924 bytes (2.9% of 1024 KB) |
 
 ---
 
 ## 6. ANS Forth 94 (ISO/IEC 15145:1997) & Forth 2012 Standards Compliance
 
-Full E407/P407 builds include **314 ROM words**; `ENVIRONMENT?` dynamically reflects active `-D ENABLE_*` build flags.
+Full E407/P407 builds include **387 ROM words**; `ENVIRONMENT?` dynamically reflects active `-D ENABLE_*` build flags.
 
 | Word Set | Base | Extension | Build Flag / Notes |
 | :--- | :---: | :---: | :--- |
@@ -190,7 +190,7 @@ Full E407/P407 builds include **314 ROM words**; `ENVIRONMENT?` dynamically refl
 | **`FACILITY`** | **3 / 3 (100%)** | 0 / 37 (0%) | Base always enabled (`AT-XY`, `KEY?`, `PAGE`) |
 | **`TOOLS`** | 2 / 5 (40%) | 2 / 21 (10%) | `?`, `WORDS`, `BYE`, `STATE` + `ENABLE_EDITOR` (`EDIT`, `WIPE`) |
 | **`STRING`** | 3 / 8 (38%) | 0 / 3 (0%) | `/STRING`, `CMOVE`, `CMOVE>` |
-| **`DOUBLE`** | 6 / 20 (30%) | 0 / 3 (0%) | `D+`, `D-`, `D<`, `DNEGATE`, `M*/`, `M+` |
+| **`DOUBLE`** | **20 / 20 (100%)** | **3 / 3 (100%)** | `ENABLE_DOUBLE` (default `1`); 64-bit arithmetic, 96-bit `M*/`, trailing-`.` literals, `2LITERAL`, `2CONSTANT`, `2VARIABLE`, `2VALUE`+`TO`, `2ROT`, `DU<` |
 | **`FILE`** | 2 / 21 (10%) | 1 / 8 (12%) | Deferred (requires FAT32) |
 | **`FLOAT`** | **31 / 31 (100%)** | 17 / 48 (35%) | `ENABLE_FLOAT` (default `1`); hardware `FPv4-SP` `binary32`, 256-deep `F:` stack, `FLASH-SAVE` `(FLIT)` support |
 | **`MEMORY`** | 0 / 3 (0%) | — | Pending (`ALLOCATE`, `FREE`, `RESIZE`) |

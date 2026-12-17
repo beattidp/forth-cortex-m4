@@ -247,11 +247,42 @@
 4:      adds psp, psp, #12
         next
 
-@ M*/ ( d1 n1 n2 -- d2 )
-    head MSTARSLASH, "M*/", docolon
-        .long TOR, TWODUP, XORR, TOR, QDNEGATE
-        .long RFETCH, QNEGATE
-        .long EXIT
+/* M* / ( d1 n1 +n2 -- d2 ) 96-bit intermediate signed scaling */
+    head MSTARSLASH, "M*/", docode
+        ldr   r1, [psp], #4     /* r1 = n1 (signed) */
+        ldr   r2, [psp], #4     /* r2 = d1_hi (signed) */
+        ldr   r3, [psp]         /* r3 = d1_lo (keep slot for d2_lo) */
+        eor   r12, r1, r2       /* bit 31 = sign of result */
+        cmp   r1, #0
+        it    lt
+        rsblt r1, r1, #0        /* r1 = |n1| */
+        cmp   r2, #0
+        bge   1f
+        movs  r8, #0
+        rsbs  r3, r3, #0
+        sbc   r2, r8, r2        /* (r2:r3) = |d1| */
+1:      umull r8, r9, r3, r1    /* (r9:r8) = |d1_lo| * |n1| */
+        movs  r10, #0
+        umlal r9, r10, r2, r1   /* (r10:r9:r8) = 96-bit |d1| * |n1| */
+        movs  r11, #64          /* 64 quotient bits */
+2:      adds  r8, r8, r8
+        adcs  r9, r9, r9
+        adcs  r10, r10, r10
+        bcs   3f
+        cmp   r10, tos
+        blo   4f
+3:      subs  r10, r10, tos
+        orr   r8, r8, #1
+4:      subs  r11, r11, #1
+        bne   2b
+        cmp   r12, #0
+        bge   5f
+        movs  r11, #0
+        rsbs  r8, r8, #0
+        sbc   r9, r11, r9       /* negate 64-bit quotient */
+5:      str   r8, [psp]         /* d2_lo */
+        mov   tos, r9           /* d2_hi */
+        next
 
 /* /MOD ( n1 n2 -- rem quot ) */
     head SLASHMOD, "/MOD", docolon
@@ -380,9 +411,10 @@
 
 /* SPACES ( n -- ) Emit n spaces */
     head SPACES_WORD, "SPACES", docolon
-        .long LIT, 0, MAX_WORD, QDUP, QBRANCH, 2f
+        .long LIT, 0, MAX_WORD, QDUP, QBRANCH, 3f
 1:      .long SPACE_WORD, ONEMINUS, DUP, QBRANCH, 2f, BRANCH, 1b
-2:      .long DROP, EXIT
+2:      .long DROP
+3:      .long EXIT
 
 /* TYPE ( c-addr u -- ) Output string */
     head TYPE, "TYPE", docode
@@ -867,11 +899,24 @@
 9:      /* Finish: stack is n_init mode */
         .long DROP, LOCALN_WORD, FETCH, EMIT_LALLOC, EXIT
 
-/* TO ( x "<spaces>name" -- ) Store into a local variable */
+/* TO ( x "<spaces>name" -- ) Store into a local variable or 2VALUE */
     immed TO_WORD, "TO", docolon
-        .long BL_WORD, WORD, COUNT, LOCAL_FIND, QBRANCH, 1f
-        .long LIT, XLOCAL_STORE, COMMAXT, COMMA_WORD, EXIT
-1:      .long LIT, -1
+        .long BL_WORD, WORD
+        .long STATE_WORD, FETCH, QBRANCH, 2f
+        .long DUP, COUNT, LOCAL_FIND, QBRANCH, 2f
+        .long NIP, LIT, XLOCAL_STORE, COMMAXT, COMMA_WORD, EXIT
+2:
+#if ENABLE_DOUBLE
+        /* Check if name is a 2VALUE (body: LIT addr TWOFETCH EXIT) */
+        .long FIND, QBRANCH, 1f
+        .long TOBODY, DUP, LIT, 8, PLUS, FETCH, LIT, TWOFETCH, EQUAL, QBRANCH, 1f
+        .long CELLPLUS, FETCH                  /* data_addr */
+        .long STATE_WORD, FETCH, QBRANCH, 3f
+        .long LIT, LIT, COMMAXT, COMMA_WORD
+        .long LIT, TWOSTORE, COMMAXT, EXIT
+3:      .long TWOSTORE, EXIT
+#endif
+1:      .long DROP, LIT, -1
         .long XSQUOTE
         .byte 3
         .ascii "TO?"
@@ -1019,6 +1064,12 @@
         /* Number successfully parsed: stack is n */
         .long LITERAL, BRANCH, 1b
 5:
+#if ENABLE_DOUBLE
+        /* Try double-cell literal ending with '.' (e.g. 100000000000. or -42.) */
+        .long QDNUMBER, QBRANCH, 50f
+        .long TWOLITERAL, BRANCH, 1b
+50:
+#endif
 #if ENABLE_FLOAT
         /* In BASE 10, try floating-point literal if token contains 'E' or 'e' */
         .long BASE_WORD, FETCH, LIT, 10, EQUAL, QBRANCH, 51f
@@ -1372,7 +1423,22 @@
         .long ENV_EQ, QBRANCH, 19f
         .long TWODROP, LIT, 256, TRUE_WORD, EXIT
 #endif
-19:     .long TWODROP, FALSE_WORD, EXIT
+19:
+#if ENABLE_DOUBLE
+        .long XSQUOTE
+        .byte 6
+        .ascii "DOUBLE"
+        .balign 4
+        .long ENV_EQ, QBRANCH, 20f
+        .long TWODROP, TRUE_WORD, TRUE_WORD, EXIT
+20:     .long XSQUOTE
+        .byte 10
+        .ascii "DOUBLE-EXT"
+        .balign 4
+        .long ENV_EQ, QBRANCH, 21f
+        .long TWODROP, TRUE_WORD, TRUE_WORD, EXIT
+#endif
+21:     .long TWODROP, FALSE_WORD, EXIT
 
 /* WORDS ( -- ) List words in top wordlist of search order */
     head WORDS, "WORDS", docolon
@@ -1453,6 +1519,11 @@ help_str_end:
 #if ENABLE_FLOAT
 /* Include Hardware FPv4-SP FLOAT & Core FLOAT-EXT Word Sets */
 #include "forth_float.inc"
+#endif
+
+#if ENABLE_DOUBLE
+/* Include ANS 94 / Forth 2012 DOUBLE & DOUBLE-EXT Word Sets */
+#include "forth_double.inc"
 #endif
 
 /* ROM DICTIONARY TAIL & USER INITIALIZATION ======================== */

@@ -6,13 +6,13 @@ Pure-assembly **CamelForth 32-bit Direct-Threaded Code (DTC)** kernel for ARM Co
 
 | Board | MCU | Frequency | Firmware Size | Console Port | Debug / Upload | Board Directory |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **ST Nucleo-G474RE** | STM32G474RET6 | 170 MHz | 21.7 KB (4.1%) | LPUART1 (`PA2`/`PA3`) @ 115200 | ST-LINK V3E (OpenOCD) | [`boards/nucleo_g474re/`](boards/nucleo_g474re/) |
-| **Olimex STM32-E407** | STM32F407ZGT6 | 168 MHz | 29.6 KB (2.8%) | USART3 (`PD8`/`PD9`) @ 115200 | Segger J-Link (JTAG) | [`boards/olimex_e407/`](boards/olimex_e407/) |
-| **Olimex STM32-P407** | STM32F407ZGT6 | 168 MHz | 29.6 KB (2.8%) | USART6 / `RS232_1` (`PC6`/`PG9`, DCE) @ 115200 | Segger J-Link (JTAG) | [`boards/olimex_p407/`](boards/olimex_p407/) |
+| **ST Nucleo-G474RE** | STM32G474RET6 | 170 MHz | 22.6 KB (4.4%) | LPUART1 (`PA2`/`PA3`) @ 115200 | ST-LINK V3E (OpenOCD) | [`boards/nucleo_g474re/`](boards/nucleo_g474re/) |
+| **Olimex STM32-E407** | STM32F407ZGT6 | 168 MHz | 30.2 KB (2.9%) | USART3 (`PD8`/`PD9`) @ 115200 | Segger J-Link (JTAG) | [`boards/olimex_e407/`](boards/olimex_e407/) |
+| **Olimex STM32-P407** | STM32F407ZGT6 | 168 MHz | 30.2 KB (2.9%) | USART3 / `RS232_2` (`PD8`/`PD9`) or USART6 / `RS232_1` (`PC6`/`PG9`) @ 115200 | Segger J-Link (JTAG) | [`boards/olimex_p407/`](boards/olimex_p407/) |
 
 ## Standards Compliance (ANS Forth 94 / ISO/IEC 15145:1997 & Forth 2012)
 
-Full E407/P407 builds contain **369 ROM words**; optional word sets can be omitted per board via `-D ENABLE_*` flags in `platformio.ini` (e.g., `ENABLE_SD=0`, `ENABLE_BLOCK=0` on Nucleo-G474RE).
+Full E407/P407 builds contain **387 ROM words**; optional word sets can be omitted per board via `-D ENABLE_*` flags in `platformio.ini` (e.g., `ENABLE_SD=0`, `ENABLE_BLOCK=0` on Nucleo-G474RE).
 
 | Word Set | Base | Extension | Status / Build Flag |
 | :--- | :---: | :---: | :--- |
@@ -24,15 +24,15 @@ Full E407/P407 builds contain **369 ROM words**; optional word sets can be omitt
 | **`FACILITY`** | **3 / 3 (100%)** | 0 / 37 (0%) | Base complete (`AT-XY`, `KEY?`, `PAGE`); `FACILITY-EXT` planned |
 | **`TOOLS`** | 2 / 5 (40%) | 2 / 21 (10%) | Has `?`, `WORDS`, `BYE`, `STATE` + VT100 `EDIT`/`WIPE`; `.S`, `DUMP`, `SEE`, `[IF]` planned |
 | **`STRING`** | 3 / 8 (38%) | 0 / 3 (0%) | Has `/STRING`, `CMOVE`, `CMOVE>` |
-| **`DOUBLE`** | 6 / 20 (30%) | 0 / 3 (0%) | Has `D+`, `D-`, `D<`, `DNEGATE`, `M*/`, `M+` |
+| **`DOUBLE`** | **20 / 20 (100%)** | **3 / 3 (100%)** | Complete 64-bit signed/unsigned double arithmetic, 96-bit `M*/`, trailing-`.` literals, `2LITERAL`, `2VALUE`+`TO`, `2ROT`, `DU<`; `-D ENABLE_DOUBLE` |
 | **`FILE`** | 2 / 21 (10%) | 1 / 8 (12%) | Deferred (requires FAT32 over SDIO) |
 | **`FLOAT`** | **31 / 31 (100%)** | 17 / 48 (35%) | Hardware `FPv4-SP` IEEE-754 `binary32` (256-deep `F:` stack, `FSQRT`, `FABS`, `FTRUNC`, `F~`, `F.`/`FS.`/`FE.`); `-D ENABLE_FLOAT` |
 | **`MEMORY`** | 0 / 3 (0%) | — | Planned (`ALLOCATE`, `FREE`, `RESIZE`) |
 | **`XCHAR`** (Forth 2012) | 0 / 10 (0%) | 2 / 11 (18%) | Low priority for bare-metal MCU |
 
 ## Key Features
-- **Pure Thumb-2 Assembly Boot & Kernel**: Zero C runtime or HAL overhead; 17.3–25.2 KB total Flash footprint with build-time `-D ENABLE_*` word-set selection.
-- **32-bit Direct-Threaded VM**: 100% ANS Forth 94 / Forth 2012 `CORE`, `EXCEPTION`, `SEARCH`, `LOCALS`, `BLOCK`, and `FACILITY` base, plus `CASE`/`OF`/`ENDOF`/`ENDCASE`, `CREATE ... DOES>`, and interactive RAM compilation.
+- **Pure Thumb-2 Assembly Boot & Kernel**: Zero C runtime or HAL overhead; 22.6–30.2 KB total Flash footprint with build-time `-D ENABLE_*` word-set selection.
+- **32-bit Direct-Threaded VM**: 100% ANS Forth 94 / Forth 2012 `CORE`, `EXCEPTION`, `SEARCH`, `LOCALS`, `BLOCK`, `FACILITY` base, `FLOAT` base (hardware `FPv4-SP`), and `DOUBLE` + `DOUBLE-EXT`, plus `CASE`/`OF`/`ENDOF`/`ENDCASE`, `CREATE ... DOES>`, and interactive RAM compilation.
 - **Persistent Flash Extended Dictionary (`0x08010000`, 64 KB)**:
   - `FLASH-SAVE`, `FLASH-RESET`, `FLASH-INFO`, writable SRAM-backed flashed variables (`VDP`), and full relocation of words using `LOCALS`.
 - **microSD (SDIO) & VT100 Block Editor (STM32-E407 / STM32-P407)**:

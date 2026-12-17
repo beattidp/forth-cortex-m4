@@ -104,6 +104,9 @@
 #ifndef ENABLE_FLOAT
 #define ENABLE_FLOAT 1
 #endif
+#ifndef ENABLE_DOUBLE
+#define ENABLE_DOUBLE 1
+#endif
 
     /* Include Primitives */
 #include "forth_m4_prim.inc"
