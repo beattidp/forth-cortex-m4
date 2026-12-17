@@ -98,7 +98,7 @@ def main() -> None:
     ft.connect()
 
     try:
-        ft.send("S0 SP!", wait_sec=0.2)
+        ft.send("ABORT", wait_sec=0.2)
         ft.send("FLASH-RESET", wait_sec=0.8)
 
         # 1. ENVIRONMENT? & FDEPTH
@@ -115,7 +115,7 @@ def main() -> None:
         expect(ft, "-9.5E0 FABS FNEGATE F>S .", "-9 ", "FABS and FNEGATE")
         expect(ft, "3.0E0 7.0E0 FMIN F>S . 3.0E0 7.0E0 FMAX F>S .", "3 7 ", "FMIN and FMAX")
         expect(ft, "1.0E0 2.0E0 3.0E0 FROT F>S . F>S . F>S .", "1 3 2 ", "FROT reorders (1 2 3 -> 2 3 1)")
-        expect(ft, "10.0E0 20.0E0 FOVER F>S . FSWAP F>S . FDROP F>S .", "10 10 20 ", "FOVER, FSWAP, FDROP")
+        expect(ft, "10.0E0 20.0E0 FOVER F>S . FSWAP F>S . 99.0E0 FDROP F>S .", "10 10 20 ", "FOVER, FSWAP, FDROP")
         expect(ft, "5.0E0 FDUP F* F>S .", "25 ", "FDUP")
 
         # 3. Rounding & comparisons

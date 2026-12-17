@@ -26,4 +26,5 @@
 ## 3. Verification
 - `pio run` (all 3 boards: `nucleo_g474re`, `olimex_e407`, `olimex_p407`): **3/3 SUCCESS**, 0 warnings, 0 errors.
 - Mechanical coverage check: **31/31 `FLOAT` base (100%)**, **17/48 `FLOAT-EXT`**.
-- Automated live hardware test suite ready in `tests/test_float.py` (awaiting J-Link or ST-LINK USB connection to flash & run live).
+- **Live Hardware Verification on Olimex STM32-P407** (`RS232_2` `USART3` on `/dev/ttyUSB0`, J-Link Plus):
+  - `python3 tests/test_float.py --board p407 --port /dev/ttyUSB0`: **39/39 PASS** (including `F.`, `FS.`, `FE.`, `CATCH`/`THROW` FP stack unwind, and `FLASH-SAVE` + J-Link hardware reset persistence of `: C>F 1.8E0 F* 32.0E0 F+ ;`).

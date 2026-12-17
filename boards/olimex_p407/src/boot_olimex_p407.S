@@ -146,16 +146,27 @@ Reset_Handler:
     cmp   r2, #0x08             /* SWS == 0b10 (PLL)? */
     bne   3b
 
-    /* 9. Enable Peripheral Clocks: GPIOC, GPIOD, GPIOE, GPIOG, USART6 */
+    /* 9. Enable Peripheral Clocks: GPIOC, GPIOD, GPIOE, GPIOG, Console USART */
     mov32 r0, 0x40023830        /* RCC_AHB1ENR */
     ldr   r1, [r0]
     orr   r1, r1, #((1 << 2) | (1 << 3) | (1 << 4) | (1 << 6)) /* C | D | E | G */
     str   r1, [r0]
 
+#if defined(P407_CONSOLE_RS232_2) && (P407_CONSOLE_RS232_2 != 0)
+    /* RS232_2: USART3 on APB1 (42 MHz), PD8 TX / PD9 RX (AF7) */
+    .equ P407_USART_BASE, 0x40004800
+    mov32 r0, 0x40023840        /* RCC_APB1ENR */
+    ldr   r1, [r0]
+    orr   r1, r1, #(1 << 18)    /* USART3EN */
+    str   r1, [r0]
+#else
+    /* RS232_1: USART6 on APB2 (84 MHz), PC6 TX / PG9 RX (AF8) */
+    .equ P407_USART_BASE, 0x40011400
     mov32 r0, 0x40023844        /* RCC_APB2ENR */
     ldr   r1, [r0]
     orr   r1, r1, #(1 << 5)     /* USART6EN */
     str   r1, [r0]
+#endif
 
     /* 10. Configure Status LED STAT1 on PE2 (Output PP) */
     mov32 r0, 0x40021000        /* GPIOE_BASE */
@@ -166,6 +177,30 @@ Reset_Handler:
     movs  r1, #(1 << 2)         /* Set PE2 HIGH (STAT1 ON) */
     str   r1, [r0, #0x18]       /* GPIOE_BSRR */
 
+#if defined(P407_CONSOLE_RS232_2) && (P407_CONSOLE_RS232_2 != 0)
+    /* 11. Configure USART3 (RS232_2): PD8 (TX, AF7) and PD9 (RX, AF7) */
+    mov32 r0, 0x40020C00        /* GPIOD_BASE */
+    ldr   r1, [r0, #0x00]       /* MODER: PD8/PD9 = 10b (AF) */
+    bic   r1, r1, #(0xF << 16)
+    orr   r1, r1, #(0xA << 16)
+    str   r1, [r0, #0x00]
+    ldr   r1, [r0, #0x08]       /* OSPEEDR: Very High */
+    orr   r1, r1, #(0xF << 16)
+    str   r1, [r0, #0x08]
+    ldr   r1, [r0, #0x0C]       /* PUPDR: Pull-up */
+    bic   r1, r1, #(0xF << 16)
+    orr   r1, r1, #(0x5 << 16)
+    str   r1, [r0, #0x0C]
+    ldr   r1, [r0, #0x24]       /* AFRH: PD8=AF7 [3:0], PD9=AF7 [7:4] */
+    bic   r1, r1, #0xFF
+    orr   r1, r1, #0x77
+    str   r1, [r0, #0x24]
+
+    /* 12. Configure USART3 Baud Rate (115200 baud @ 42 MHz APB1) */
+    mov32 r0, P407_USART_BASE
+    mov32 r1, 0x016C            /* 42000000 / (16 * 115200) = 22.786 -> 0x16C */
+    str   r1, [r0, #0x08]
+#else
     /* 11. Configure USART6 (RS232_1): PC6 (TX, AF8) and PG9 (RX, AF8) */
     mov32 r0, 0x40020800        /* GPIOC_BASE */
     /* PC6 MODER [13:12] = 10b (AF) */
@@ -210,11 +245,12 @@ Reset_Handler:
     str   r1, [r0, #0x24]
 
     /* 12. Configure USART6 Baud Rate (115200 baud @ 84 MHz APB2) */
-    mov32 r0, 0x40011400        /* USART6_BASE */
-    mov32 r1, 0x02D9            /* BRR: 84000000 / (16 * 115200) = 45.573 -> 45, 9 -> 0x2D9 */
+    mov32 r0, P407_USART_BASE
+    mov32 r1, 0x02D9            /* BRR: 84000000 / (16 * 115200) = 45.573 -> 0x2D9 */
     str   r1, [r0, #0x08]       /* USART_BRR */
+#endif
 
-    /* Enable USART6, Transmitter, and Receiver */
+    /* Enable Console USART, Transmitter, and Receiver */
     mov32 r1, 0x200C            /* UE (13) | TE (3) | RE (2) */
     str   r1, [r0, #0x0C]       /* USART_CR1 */
 
@@ -233,7 +269,7 @@ Reset_Handler:
     .global forth_tx_char
     .thumb_func
 forth_tx_char:
-    mov32 r1, 0x40011400        /* USART6_BASE */
+    mov32 r1, P407_USART_BASE
 1:  ldr   r2, [r1, #0x00]       /* USART_SR */
     tst   r2, #(1 << 7)         /* TXE (bit 7) */
     beq   1b
@@ -244,7 +280,7 @@ forth_tx_char:
     .global forth_rx_ready
     .thumb_func
 forth_rx_ready:
-    mov32 r1, 0x40011400        /* USART6_BASE */
+    mov32 r1, P407_USART_BASE
     ldr   r0, [r1, #0x00]       /* USART_SR */
     tst   r0, #0x0F             /* ORE, NE, FE, PE */
     beq   1f
@@ -260,7 +296,7 @@ forth_rx_ready:
     .global forth_rx_char
     .thumb_func
 forth_rx_char:
-    mov32 r1, 0x40011400        /* USART6_BASE */
+    mov32 r1, P407_USART_BASE
 1:  ldr   r0, [r1, #0x00]
     tst   r0, #0x0F
     beq   2f

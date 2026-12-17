@@ -27,4 +27,6 @@ Implement Phase 1 of the hardware `FPv4-SP` `FLOAT` word set (100% `FLOAT` base 
 ## 3. Verification Results
 - `pio run` (`nucleo_g474re`, `olimex_e407`, `olimex_p407`): **3/3 SUCCESS** (`21,720 B` / `29,556 B` / `29,600 B`).
 - Mechanical audit: **31/31 `FLOAT` base (100%)**, **17/48 `FLOAT-EXT`**, **369 total ROM words**.
-- Live upload pending USB connection of J-Link or ST-LINK probe (`lsusb` showed only FTDI serial cables attached).
+- **Live Hardware Verification (Olimex STM32-P407, J-Link Plus, `RS232_2` on `/dev/ttyUSB0`)**:
+  - Added `-D P407_CONSOLE_RS232_2=1` option in `boards/olimex_p407/src/boot_olimex_p407.S` (`USART3` `PD8`/`PD9` AF7 @ 42 MHz APB1) alongside `RS232_1` (`USART6`).
+  - `python3 tests/test_float.py --board p407 --port /dev/ttyUSB0`: **39/39 PASS** (including `FLASH-SAVE` + J-Link hardware reset of `FLITERAL`s).
