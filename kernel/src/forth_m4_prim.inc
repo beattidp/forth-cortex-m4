@@ -63,6 +63,14 @@ forth_cold:
     bne 21b
 #endif
 
+#if ENABLE_FLOAT
+    /* Initialize Hardware FP Stack Pointer (0x20000800) and Precision (7) */
+    mov32 r0, 0x20000800
+    str r0, [up, #168]          /* FSP = 0x20000800 */
+    movs r0, #7
+    str r0, [up, #172]          /* FPREC = 7 */
+#endif
+
 #if ENABLE_FLASH_DICT
     /* 2b. Discover valid Flash Extended Dictionary at 0x08010000 */
     mov32 r0, 0x08010000        /* FLASH_DICT_BASE */

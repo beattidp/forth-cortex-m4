@@ -630,12 +630,27 @@ forth_flash_save_impl:
     mov32 r3, XLOCAL_STORE
     bic   r3, r3, #1
     cmp   r2, r3
-    bne   .Lchk_xsquote_real
+    bne   .Lchk_flit
 .Lemit_local_imm:
     str   r1, [r4], #4          /* emit locals XT */
     cmp   r0, r11
     bhs   .Lp2_align_next
     ldr   r1, [r0], #4          /* raw 32-bit inline param/offset */
+    str   r1, [r4], #4
+    b     .Lcolon_loop
+#endif
+
+.Lchk_flit:
+#if ENABLE_FLOAT
+    /* Case A3: (FLIT) -> copy XT + 1 raw 32-bit IEEE-754 float literal */
+    mov32 r3, XFLIT
+    bic   r3, r3, #1
+    cmp   r2, r3
+    bne   .Lchk_xsquote_real
+    str   r1, [r4], #4          /* emit (FLIT) XT */
+    cmp   r0, r11
+    bhs   .Lp2_align_next
+    ldr   r1, [r0], #4          /* raw 32-bit IEEE-754 float */
     str   r1, [r4], #4
     b     .Lcolon_loop
 #endif

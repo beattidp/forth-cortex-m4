@@ -161,6 +161,9 @@ python3 tests/test_core_exception.py --port /dev/ttyUSB0
 python3 tests/test_sd_probe.py --port /dev/ttyUSB0
 python3 tests/test_sd_block.py --port /dev/ttyUSB0
 python3 tests/test_editor.py --port /dev/ttyUSB0
+
+# Hardware FPv4-SP FLOAT word set tests (works on P407, E407, or G474)
+python3 tests/test_float.py --board p407 --port /dev/ttyUSB2
 ```
 
 ---
@@ -222,8 +225,9 @@ You can query supported word sets at runtime using `ENVIRONMENT?` (e.g., `: Q S"
 | **`LOCALS`** | **1 / 1 (100%)** | **2 / 2 (100%)** | `(LOCAL)`, `LOCALS\|`, `{: ... :}`, `TO` (`ENABLE_LOCALS`) |
 | **`BLOCK`** | **8 / 8 (100%)** | **6 / 6 (100%)** | Enabled on `olimex_e407` & `olimex_p407` (`ENABLE_BLOCK=1`) |
 | **`FACILITY`** | **3 / 3 (100%)** | 0 / 37 (0%) | `AT-XY`, `KEY?`, `PAGE` |
+| **`FLOAT`** | **31 / 31 (100%)** | 17 / 48 (35%) | Hardware `FPv4-SP` `binary32` (`ENABLE_FLOAT=1`) |
 | **`TOOLS` / `STRING` / `DOUBLE`** | Partial (30–40%) | Partial (0–10%) | Remaining words (`DUMP`, `SEE`, `.S`, `COMPARE`, `D.`, etc.) planned |
-| **`FLOAT` / `MEMORY` / `FILE` / `XCHAR`** | 0–10% | 0–18% | Planned / optional |
+| **`MEMORY` / `FILE` / `XCHAR`** | 0–10% | 0–18% | Planned / optional |
 
 ---
 

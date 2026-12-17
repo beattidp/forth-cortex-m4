@@ -142,6 +142,16 @@
         .long 41 * 4
 #endif
 
+#if ENABLE_FLOAT
+/* FSP ( -- a-addr ) Floating-point stack pointer (top 0x20000800) */
+    head FSP_WORD, "FSP", douser
+        .long 42 * 4
+
+/* FPREC ( -- a-addr ) Floating-point significant digits (default 7) */
+    head FPREC_WORD, "FPREC", douser
+        .long 43 * 4
+#endif
+
 /* S0 ( -- a-addr ) Parameter stack top */
     head S0_WORD, "S0", docon
         .long 0x20001800
@@ -1008,7 +1018,15 @@
         .long QNUMBER, QBRANCH, 5f
         /* Number successfully parsed: stack is n */
         .long LITERAL, BRANCH, 1b
-5:      /* Undefined word: c-addr is on stack */
+5:
+#if ENABLE_FLOAT
+        /* In BASE 10, try floating-point literal if token contains 'E' or 'e' */
+        .long BASE_WORD, FETCH, LIT, 10, EQUAL, QBRANCH, 51f
+        .long DUP, COUNT, FLOAT_LIT_Q, QBRANCH, 51f
+        .long DROP, FLITERAL_WORD, BRANCH, 1b
+51:
+#endif
+        /* Undefined word: c-addr is on stack */
         .long COUNT, TYPE, LIT, '?', EMIT, CR_WORD, ABORT_WORD, EXIT
 9:      /* End of line reached: drop c-addr and exit */
         .long DROP, EXIT
@@ -1110,6 +1128,9 @@
 #if ENABLE_BLOCK
         .long LIT, 0, BLK_WORD, STORE
 #endif
+#if ENABLE_FLOAT
+        .long LIT, 0x20000800, FSP_WORD, STORE
+#endif
 1:      .long TIB_WORD, DUP, TIBSIZE_WORD, ACCEPT_WORD
         .long INTERPRET
         .long STATE_WORD, FETCH, ZEROEQUAL, QBRANCH, 2f
@@ -1151,10 +1172,16 @@
 #if ENABLE_LOCALS
         .long LOCSP_WORD, FETCH, TOR   /* R: sp_saved locsp_saved */
 #endif
-        .long HANDLER_WORD, FETCH, TOR /* R: sp_saved [locsp_saved] prev_handler */
+#if ENABLE_FLOAT
+        .long FSP_WORD, FETCH, TOR     /* R: sp_saved [locsp] fsp_saved */
+#endif
+        .long HANDLER_WORD, FETCH, TOR /* R: sp_saved [locsp] [fsp] prev_handler */
         .long RSP_FETCH, HANDLER_WORD, STORE
         .long EXECUTE
         .long RFROM, HANDLER_WORD, STORE
+#if ENABLE_FLOAT
+        .long RFROM, DROP              /* drop fsp_saved */
+#endif
 #if ENABLE_LOCALS
         .long RFROM, DROP              /* drop locsp_saved */
 #endif
@@ -1168,6 +1195,9 @@
         /* Caught by active CATCH frame */
         .long HANDLER_WORD, FETCH, RSP_STORE
         .long RFROM, HANDLER_WORD, STORE
+#if ENABLE_FLOAT
+        .long RFROM, FSP_WORD, STORE
+#endif
 #if ENABLE_LOCALS
         .long RFROM, LOCSP_WORD, STORE
 #endif
@@ -1327,7 +1357,22 @@
         .balign 4
         .long ENV_EQ, QBRANCH, 17f
         .long TWODROP, TRUE_WORD, TRUE_WORD, EXIT
-17:     .long TWODROP, FALSE_WORD, EXIT
+17:
+#if ENABLE_FLOAT
+        .long XSQUOTE
+        .byte 8
+        .ascii "FLOATING"
+        .balign 4
+        .long ENV_EQ, QBRANCH, 18f
+        .long TWODROP, TRUE_WORD, TRUE_WORD, EXIT
+18:     .long XSQUOTE
+        .byte 14
+        .ascii "FLOATING-STACK"
+        .balign 4
+        .long ENV_EQ, QBRANCH, 19f
+        .long TWODROP, LIT, 256, TRUE_WORD, EXIT
+#endif
+19:     .long TWODROP, FALSE_WORD, EXIT
 
 /* WORDS ( -- ) List words in top wordlist of search order */
     head WORDS, "WORDS", docolon
@@ -1403,6 +1448,11 @@ help_str_end:
 #if ENABLE_EDITOR
 /* Include VT100 16x64 Full-Screen Block Editor */
 #include "forth_editor.inc"
+#endif
+
+#if ENABLE_FLOAT
+/* Include Hardware FPv4-SP FLOAT & Core FLOAT-EXT Word Sets */
+#include "forth_float.inc"
 #endif
 
 /* ROM DICTIONARY TAIL & USER INITIALIZATION ======================== */

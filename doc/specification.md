@@ -71,7 +71,8 @@ Each trampoline executes `ldr.w pc, [pc]; .long <target>` without altering `LR`,
 ### SRAM Layout (128 KB: `0x20000000`–`0x2001FFFF`)
 | Address Range | Size | Region |
 | :--- | :--- | :--- |
-| `0x20000000`–`0x200007FF` | 2 KB | Reserved / minimal `.bss` (28 bytes) |
+| `0x20000000`–`0x200003FF` | 1 KB | Reserved / minimal `.bss` (28–44 bytes) |
+| `0x20000400`–`0x200007FF` | 1 KB | Hardware Floating-Point Stack (`FSP`, 256 × `binary32` floats, top `0x20000800`) |
 | `0x20000800`–`0x20000BFF` | 1 KB | Compile-time Locals Name Table (16 × 32 B entries) |
 | `0x20000C00`–`0x20000FFF` | 1 KB | Runtime Locals Stack (`LOCSP`, grows downward from `0x20001000`) |
 | `0x20001000`–`0x2000103F` | 64 B | RAM Trampoline Table (40 bytes used) |
@@ -117,6 +118,8 @@ Each trampoline executes `ldr.w pc, [pc]; .long <target>` without altering `LR`,
 | 39 | `+156` | `'BLK-WRITE` | `(SD-BLK-WRITE)` XT `( addr blk -- ior )` (`ENABLE_BLOCK`) |
 | 40 | `+160` | `ED-ROW` | `0` (VT100 block editor cursor row `0..15`, `ENABLE_EDITOR`) |
 | 41 | `+164` | `ED-COL` | `0` (VT100 block editor cursor col `0..63`, `ENABLE_EDITOR`) |
+| 42 | `+168` | `FSP` | `0x20000800` (hardware FP stack pointer, `ENABLE_FLOAT`) |
+| 43 | `+172` | `FPREC` | `7` (FP display precision `1..16`, `ENABLE_FLOAT`) |
 
 ### Flash Layout
 | Address Range | Size | Contents |
@@ -189,6 +192,6 @@ Full E407/P407 builds include **314 ROM words**; `ENVIRONMENT?` dynamically refl
 | **`STRING`** | 3 / 8 (38%) | 0 / 3 (0%) | `/STRING`, `CMOVE`, `CMOVE>` |
 | **`DOUBLE`** | 6 / 20 (30%) | 0 / 3 (0%) | `D+`, `D-`, `D<`, `DNEGATE`, `M*/`, `M+` |
 | **`FILE`** | 2 / 21 (10%) | 1 / 8 (12%) | Deferred (requires FAT32) |
-| **`FLOAT`** | 0 / 31 (0%) | 0 / 48 (0%) | Hardware FPv4-SP FPU enabled at reset; FP stack & words pending |
+| **`FLOAT`** | **31 / 31 (100%)** | 17 / 48 (35%) | `ENABLE_FLOAT` (default `1`); hardware `FPv4-SP` `binary32`, 256-deep `F:` stack, `FLASH-SAVE` `(FLIT)` support |
 | **`MEMORY`** | 0 / 3 (0%) | — | Pending (`ALLOCATE`, `FREE`, `RESIZE`) |
-| **`XCHAR`** (Forth 2012) | 0 / 10 (0%) | 2 / 11 (18%) | Pending (optional UTF-8) |
+| **`XCHAR`** (Forth 2012) | 0 / 10 (0%) | 2 / 11 (18%) | Pending (optional UTF-8), provide a specialized environment mapping these definitions directly to Unicode handling and native string loops. |

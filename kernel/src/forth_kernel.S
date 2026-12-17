@@ -11,6 +11,7 @@
 
     .syntax unified
     .thumb
+    .fpu fpv4-sp-d16
 
     /* Forth VM Register Allocation (ARM Cortex-M4 Low Registers) */
     tos .req r0   /* Top of Stack (data stack) */
@@ -99,6 +100,9 @@
 #endif
 #ifndef ENABLE_EDITOR
 #define ENABLE_EDITOR ENABLE_BLOCK
+#endif
+#ifndef ENABLE_FLOAT
+#define ENABLE_FLOAT 1
 #endif
 
     /* Include Primitives */

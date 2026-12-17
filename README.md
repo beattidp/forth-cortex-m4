@@ -6,13 +6,13 @@ Pure-assembly **CamelForth 32-bit Direct-Threaded Code (DTC)** kernel for ARM Co
 
 | Board | MCU | Frequency | Firmware Size | Console Port | Debug / Upload | Board Directory |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **ST Nucleo-G474RE** | STM32G474RET6 | 170 MHz | 17.3 KB (3.3%) | LPUART1 (`PA2`/`PA3`) @ 115200 | ST-LINK V3E (OpenOCD) | [`boards/nucleo_g474re/`](boards/nucleo_g474re/) |
-| **Olimex STM32-E407** | STM32F407ZGT6 | 168 MHz | 25.2 KB (2.4%) | USART3 (`PD8`/`PD9`) @ 115200 | Segger J-Link (JTAG) | [`boards/olimex_e407/`](boards/olimex_e407/) |
-| **Olimex STM32-P407** | STM32F407ZGT6 | 168 MHz | 25.2 KB (2.4%) | USART6 / `RS232_1` (`PC6`/`PG9`, DCE) @ 115200 | Segger J-Link (JTAG) | [`boards/olimex_p407/`](boards/olimex_p407/) |
+| **ST Nucleo-G474RE** | STM32G474RET6 | 170 MHz | 21.7 KB (4.1%) | LPUART1 (`PA2`/`PA3`) @ 115200 | ST-LINK V3E (OpenOCD) | [`boards/nucleo_g474re/`](boards/nucleo_g474re/) |
+| **Olimex STM32-E407** | STM32F407ZGT6 | 168 MHz | 29.6 KB (2.8%) | USART3 (`PD8`/`PD9`) @ 115200 | Segger J-Link (JTAG) | [`boards/olimex_e407/`](boards/olimex_e407/) |
+| **Olimex STM32-P407** | STM32F407ZGT6 | 168 MHz | 29.6 KB (2.8%) | USART6 / `RS232_1` (`PC6`/`PG9`, DCE) @ 115200 | Segger J-Link (JTAG) | [`boards/olimex_p407/`](boards/olimex_p407/) |
 
 ## Standards Compliance (ANS Forth 94 / ISO/IEC 15145:1997 & Forth 2012)
 
-Full E407/P407 builds contain **314 ROM words**; optional word sets can be omitted per board via `-D ENABLE_*` flags in `platformio.ini` (e.g., `ENABLE_SD=0`, `ENABLE_BLOCK=0` on Nucleo-G474RE).
+Full E407/P407 builds contain **369 ROM words**; optional word sets can be omitted per board via `-D ENABLE_*` flags in `platformio.ini` (e.g., `ENABLE_SD=0`, `ENABLE_BLOCK=0` on Nucleo-G474RE).
 
 | Word Set | Base | Extension | Status / Build Flag |
 | :--- | :---: | :---: | :--- |
@@ -26,7 +26,7 @@ Full E407/P407 builds contain **314 ROM words**; optional word sets can be omitt
 | **`STRING`** | 3 / 8 (38%) | 0 / 3 (0%) | Has `/STRING`, `CMOVE`, `CMOVE>` |
 | **`DOUBLE`** | 6 / 20 (30%) | 0 / 3 (0%) | Has `D+`, `D-`, `D<`, `DNEGATE`, `M*/`, `M+` |
 | **`FILE`** | 2 / 21 (10%) | 1 / 8 (12%) | Deferred (requires FAT32 over SDIO) |
-| **`FLOAT`** | 0 / 31 (0%) | 0 / 48 (0%) | Planned (hardware FPv4-SP FPU already enabled at reset) |
+| **`FLOAT`** | **31 / 31 (100%)** | 17 / 48 (35%) | Hardware `FPv4-SP` IEEE-754 `binary32` (256-deep `F:` stack, `FSQRT`, `FABS`, `FTRUNC`, `F~`, `F.`/`FS.`/`FE.`); `-D ENABLE_FLOAT` |
 | **`MEMORY`** | 0 / 3 (0%) | — | Planned (`ALLOCATE`, `FREE`, `RESIZE`) |
 | **`XCHAR`** (Forth 2012) | 0 / 10 (0%) | 2 / 11 (18%) | Low priority for bare-metal MCU |
 
