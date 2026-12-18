@@ -113,6 +113,12 @@
 #ifndef ENABLE_TOOLS
 #define ENABLE_TOOLS 1
 #endif
+#ifndef ENABLE_MEMORY
+#define ENABLE_MEMORY 1
+#endif
+#ifndef ENABLE_XCHAR
+#define ENABLE_XCHAR 1
+#endif
 
     /* Include Primitives */
 #include "forth_m4_prim.inc"

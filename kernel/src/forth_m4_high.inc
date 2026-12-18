@@ -313,6 +313,11 @@
     head TUCK, "TUCK", docolon
         .long SWOP, OVERR, EXIT
 
+/* PICK ( xu .. x0 u -- xu .. x0 xu ) Copy u-th stack item */
+    head PICK_WORD, "PICK", docode
+        ldr   tos, [psp, tos, lsl #2]
+        next
+
 /* NUMERIC OUTPUT =================================================== */
 
 /* HEX ( -- ) Set BASE to 16 */
@@ -446,6 +451,16 @@
 /* >COUNTED ( src n dst -- ) Copy to counted string */
     head TOCOUNTED, ">COUNTED", docolon
         .long TWODUP, CSTORE, CHARPLUS, SWOP, CMOVE, EXIT
+
+/* PARSE ( char "ccc<char>" -- c-addr u ) Parse delimited string without skipping leading delims */
+    head PARSE_WORD, "PARSE", docolon
+        .long TOR, SOURCE, TOIN, FETCH, SLASHSTRING
+        .long OVERR, SWOP, RFROM, SCAN
+        .long DUP, QBRANCH, 1f
+        .long DROP, OVERR, MINUS
+        .long DUP, ONEPLUS, TOIN, PLUSSTORE, EXIT
+1:      .long DROP, OVERR, MINUS
+        .long DUP, TOIN, PLUSSTORE, EXIT
 
 /* WORD ( char -- c-addr ) Parse next word delimited by char */
     head WORD, "WORD", docolon
@@ -1477,7 +1492,31 @@
         .long ENV_EQ, QBRANCH, 24f
         .long TWODROP, TRUE_WORD, TRUE_WORD, EXIT
 #endif
-24:     .long TWODROP, FALSE_WORD, EXIT
+24:
+#if ENABLE_MEMORY
+        .long XSQUOTE
+        .byte 12
+        .ascii "MEMORY-ALLOC"
+        .balign 4
+        .long ENV_EQ, QBRANCH, 25f
+        .long TWODROP, TRUE_WORD, TRUE_WORD, EXIT
+#endif
+25:
+#if ENABLE_XCHAR
+        .long XSQUOTE
+        .byte 5
+        .ascii "XCHAR"
+        .balign 4
+        .long ENV_EQ, QBRANCH, 26f
+        .long TWODROP, TRUE_WORD, TRUE_WORD, EXIT
+26:     .long XSQUOTE
+        .byte 9
+        .ascii "XCHAR-EXT"
+        .balign 4
+        .long ENV_EQ, QBRANCH, 27f
+        .long TWODROP, TRUE_WORD, TRUE_WORD, EXIT
+#endif
+27:     .long TWODROP, FALSE_WORD, EXIT
 
 /* WORDS ( -- ) List words in top wordlist of search order */
     head WORDS, "WORDS", docolon
@@ -1573,6 +1612,16 @@ help_str_end:
 #if ENABLE_TOOLS
 /* Include ANS 94 / Forth 2012 TOOLS (5/5) & TOOLS-EXT (without ASSEMBLER) */
 #include "forth_tools.inc"
+#endif
+
+#if ENABLE_MEMORY
+/* Include ANS 94 / Forth 2012 MEMORY Word Set (ALLOCATE, FREE, RESIZE) */
+#include "forth_memory.inc"
+#endif
+
+#if ENABLE_XCHAR
+/* Include Forth 2012 XCHAR (10/10) & XCHAR-EXT (11/11) UTF-8 Word Sets */
+#include "forth_xchar.inc"
 #endif
 
 /* ROM DICTIONARY TAIL & USER INITIALIZATION ======================== */

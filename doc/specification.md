@@ -82,7 +82,8 @@ Each trampoline executes `ldr.w pc, [pc]; .long <target>` without altering `LR`,
 | `0x20001600`–`0x200017FF` | 512 B | Loop Leave Stack (`LP`) |
 | `0x20001800` (top) | — | Parameter Stack (`PSP`, grows downward) |
 | `0x20002000` (top) | — | Return Stack (`RSP`, grows downward) |
-| `0x20002000`–`0x20015FBF` | ~80 KB | RAM Dictionary (`DP`) & `FLASH-SAVE` Staging Buffer |
+| `0x20002000`–`0x20011FFF` | 64 KB | RAM Dictionary (`DP`) & `FLASH-SAVE` Staging Buffer |
+| `0x20012000`–`0x20015FBF` | 16 KB | Dynamic Heap (`ALLOCATE` / `FREE` / `RESIZE`, coalescing first-fit) |
 | `0x20015FC0`–`0x20015FFF` | 64 B | 4-Slot Block Cache Descriptors (`blk_num`, `flags`, `age`, `buf_addr`) |
 | `0x20016000`–`0x20016FFF` | 4 KB | 4 × 1024-byte Forth Block Buffers (`BLOCK`/`BUFFER`) |
 | `0x20017000`–`0x20017FFF` | 4 KB | `FLASH-SAVE` Relocation Map / `SD-PROBE` Scratch Sectors |
@@ -172,13 +173,13 @@ Each board provides a standalone assembly file (`boards/<board>/src/boot_<board>
 | **Status LED** | `PA5` (Green LD2, active HIGH) | `PC13` (Green LED, active LOW) | `PE2` (`STAT1`, active HIGH) |
 | **Flash IAP (`0x08010000`)** | Runtime `DBANK` check: 2 KB Pages 32..63 or 4 KB Pages 16..31; 64-bit ECC writes | Sector 4 (64 KB, `SNB=4`); 32-bit (`x32`) writes @ 3.3 V | Sector 4 (64 KB, `SNB=4`); 32-bit (`x32`) writes @ 3.3 V |
 | **SDIO / BLOCK** | Omitted (`ENABLE_SD=0`, `ENABLE_BLOCK=0`) | `PC8`–`PC12`, `PD2` AF12 (`48 MHz PLLQ`) | `PC8`–`PC12`, `PD2` AF12 (`48 MHz PLLQ`) |
-| **Kernel Size** | 27,728 bytes (5.3% of 512 KB) | 35,464 bytes (3.4% of 1024 KB) | 35,456 bytes (3.4% of 1024 KB) |
+| **Kernel Size** | 31,160 bytes (5.9% of 512 KB) | 38,896 bytes (3.7% of 1024 KB) | 38,888 bytes (3.7% of 1024 KB) |
 
 ---
 
 ## 6. ANS Forth 94 (ISO/IEC 15145:1997) & Forth 2012 Standards Compliance
 
-Full E407/P407 builds include **418 ROM words** across **10 complete (100% Base) word sets**; `ENVIRONMENT?` dynamically reflects active `-D ENABLE_*` build flags.
+Full E407/P407 builds include **441 ROM words** across **12 complete (100% Base) word sets**; `ENVIRONMENT?` dynamically reflects active `-D ENABLE_*` build flags.
 
 | Word Set | Base | Extension | Build Flag / Notes |
 | :--- | :---: | :---: | :--- |
@@ -193,5 +194,5 @@ Full E407/P407 builds include **418 ROM words** across **10 complete (100% Base)
 | **`DOUBLE`** | **20 / 20 (100%)** | **3 / 3 (100%)** | `ENABLE_DOUBLE` (default `1`); 64-bit arithmetic, 96-bit `M*/`, trailing-`.` literals, `2LITERAL`, `2CONSTANT`, `2VARIABLE`, `2VALUE`+`TO`, `2ROT`, `DU<` |
 | **`FILE`** | 2 / 21 (10%) | 1 / 8 (12%) | Deferred (requires FAT32) |
 | **`FLOAT`** | **31 / 31 (100%)** | 17 / 48 (35%) | `ENABLE_FLOAT` (default `1`); hardware `FPv4-SP` `binary32`, 256-deep `F:` stack, `FLASH-SAVE` `(FLIT)` support |
-| **`MEMORY`** | 0 / 3 (0%) | — | Pending (`ALLOCATE`, `FREE`, `RESIZE`) |
-| **`XCHAR`** (Forth 2012) | 0 / 10 (0%) | 2 / 11 (18%) | Pending (optional UTF-8), provide a specialized environment mapping these definitions directly to Unicode handling and native string loops. |
+| **`MEMORY`** | **3 / 3 (100%)** | — | `ENABLE_MEMORY` (default `1`); `ALLOCATE`, `FREE`, `RESIZE` over 16 KB coalescing SRAM heap (`0x20012000`–`0x20015FBF`) |
+| **`XCHAR`** (Forth 2012) | **10 / 10 (100%)** | **11 / 11 (100%)** | `ENABLE_XCHAR` (default `1`); native UTF-8 Unicode encoding/decoding, `XEMIT`/`XKEY`, `XHOLD`, `XC-WIDTH`/`X-WIDTH`, `-TRAILING-GARBAGE`, `PARSE` |

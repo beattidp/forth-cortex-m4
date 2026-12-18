@@ -305,3 +305,4 @@ str_sub_table:
         pop   {r4-r7, lr}
         str   r12, [psp]        /* store u3 */
         next
+    .ltorg
