@@ -119,6 +119,9 @@
 #ifndef ENABLE_XCHAR
 #define ENABLE_XCHAR 1
 #endif
+#ifndef ENABLE_FILE
+#define ENABLE_FILE ENABLE_SD
+#endif
 
     /* Include Primitives */
 #include "forth_m4_prim.inc"

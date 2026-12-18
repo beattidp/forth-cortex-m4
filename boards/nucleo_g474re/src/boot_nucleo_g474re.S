@@ -213,6 +213,17 @@ Reset_Handler:
     mov32 r1, 0x0000000D        /* UE (bit 0) | RE (bit 2) | TE (bit 3) */
     str   r1, [r0, #0x00]       /* USART_CR1 */
 
+    /* 12b. Zero .bss section (_sbss .. _ebss) */
+    ldr   r0, =_sbss
+    ldr   r1, =_ebss
+    movs  r2, #0
+.Lbss_zero:
+    cmp   r0, r1
+    bhs   .Lbss_done
+    str   r2, [r0], #4
+    b     .Lbss_zero
+.Lbss_done:
+
     /* 13. Jump directly to CamelForth COLD start in forth_m4_prim.inc */
     b     forth_cold
 

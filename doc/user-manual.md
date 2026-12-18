@@ -179,6 +179,7 @@ Optional word sets can be omitted per board via `-D` flags in `platformio.ini`:
 - `ENABLE_TOOLS` (default `1`)
 - `ENABLE_MEMORY` (default `1`)
 - `ENABLE_XCHAR` (default `1`)
+- `ENABLE_FILE` (defaults to `ENABLE_SD`; `1` on E407/P407, `0` on Nucleo-G474RE)
 - `ENABLE_SD` (`1` on `olimex_e407` / `olimex_p407`, `0` on `nucleo_g474re`)
 - `ENABLE_BLOCK` (defaults to `ENABLE_SD`; omitting reclaims ~4 KB Flash + 4 KB SRAM)
 - `ENABLE_EDITOR` (defaults to `ENABLE_BLOCK`)
@@ -237,7 +238,7 @@ You can query supported word sets at runtime using `ENVIRONMENT?` (e.g., `: Q S"
 | **`TOOLS`** | **5 / 5 (100%)** | 18 / 22 (82%) | `.S`, `?`, `DUMP`, `SEE`, `WORDS` + all non-assembler `TOOLS-EXT` (`[IF]`/`[ELSE]`/`[THEN]`, `SYNONYM`, `FORGET`, `N>R`/`NR>`, `TRAVERSE-WORDLIST`, etc.; `ENABLE_TOOLS=1`) |
 | **`MEMORY`** | **3 / 3 (100%)** | — | `ALLOCATE`, `FREE`, `RESIZE` over 16 KB coalescing heap (`ENABLE_MEMORY=1`) |
 | **`XCHAR`** (Forth 2012) | **10 / 10 (100%)** | **11 / 11 (100%)** | Complete UTF-8 Unicode word set (`ENABLE_XCHAR=1`) |
-| **`FILE`** | 2 / 21 (10%) | 1 / 8 (12%) | Deferred (requires FAT32 over SDIO) |
+| **`FILE`** | **21 / 21 (100%)** | **8 / 8 (100%)** | Pure-assembly FAT32 on microSD (`ENABLE_FILE=1` on E407/P407; `FAT-MOUNT`, `FAT-FORMAT`, `DIR`, `INCLUDED`, `REQUIRE`, `S\"`) |
 
 ---
 

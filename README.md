@@ -6,13 +6,13 @@ Pure-assembly **CamelForth 32-bit Direct-Threaded Code (DTC)** kernel for ARM Co
 
 | Board | MCU | Frequency | Firmware Size | Console Port | Debug / Upload | Board Directory |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **ST Nucleo-G474RE** | STM32G474RET6 | 170 MHz | 30.4 KB (5.9%) | LPUART1 (`PA2`/`PA3`) @ 115200 | ST-LINK V3E (OpenOCD) | [`boards/nucleo_g474re/`](boards/nucleo_g474re/) |
-| **Olimex STM32-E407** | STM32F407ZGT6 | 168 MHz | 38.0 KB (3.7%) | USART3 (`PD8`/`PD9`) @ 115200 | Segger J-Link (JTAG) | [`boards/olimex_e407/`](boards/olimex_e407/) |
-| **Olimex STM32-P407** | STM32F407ZGT6 | 168 MHz | 38.0 KB (3.7%) | USART3 / `RS232_2` (`PD8`/`PD9`) or USART6 / `RS232_1` (`PC6`/`PG9`) @ 115200 | Segger J-Link (JTAG) | [`boards/olimex_p407/`](boards/olimex_p407/) |
+| **ST Nucleo-G474RE** | STM32G474RET6 | 170 MHz | 30.6 KB (6.0%) | LPUART1 (`PA2`/`PA3`) @ 115200 | ST-LINK V3E (OpenOCD) | [`boards/nucleo_g474re/`](boards/nucleo_g474re/) |
+| **Olimex STM32-E407** | STM32F407ZGT6 | 168 MHz | 44.1 KB (4.3%) | USART3 (`PD8`/`PD9`) @ 115200 | Segger J-Link (JTAG) | [`boards/olimex_e407/`](boards/olimex_e407/) |
+| **Olimex STM32-P407** | STM32F407ZGT6 | 168 MHz | 44.1 KB (4.3%) | USART3 / `RS232_2` (`PD8`/`PD9`) or USART6 / `RS232_1` (`PC6`/`PG9`) @ 115200 | Segger J-Link (JTAG) | [`boards/olimex_p407/`](boards/olimex_p407/) |
 
 ## Standards Compliance (ANS Forth 94 / ISO/IEC 15145:1997 & Forth 2012)
 
-Full E407/P407 builds contain **441 ROM words** across **12 complete (100% Base) word sets** (8 of which are also **100% complete in Extension**). Optional word sets can be omitted per board via `-D ENABLE_*` flags in `platformio.ini` (e.g., `ENABLE_SD=0`, `ENABLE_BLOCK=0` on Nucleo-G474RE).
+Full E407/P407 builds contain **475 ROM words** with **all 13 of 13 ANS Forth 94 / Forth 2012 Base word sets at 100%** (9 of which are also **100% complete in Extension**). Optional word sets can be omitted per board via `-D ENABLE_*` flags in `platformio.ini` (e.g., `ENABLE_SD=0`, `ENABLE_BLOCK=0`, `ENABLE_FILE=0` on Nucleo-G474RE).
 
 | Word Set | Base | Extension | Status / Build Flag |
 | :--- | :---: | :---: | :--- |
@@ -25,14 +25,14 @@ Full E407/P407 builds contain **441 ROM words** across **12 complete (100% Base)
 | **`TOOLS`** | **5 / 5 (100%)** | 18 / 22 (82%) | Complete base (`.S`, `?`, `DUMP`, `SEE`, `WORDS`) + all non-assembler ext (`AHEAD`, `CS-PICK`, `CS-ROLL`, `FORGET`, `N>R`, `NR>`, `NAME>*`, `SYNONYM`, `TRAVERSE-WORDLIST`, `[IF]`/`[ELSE]`/`[THEN]`/`[DEFINED]`/`[UNDEFINED]`); `-D ENABLE_TOOLS` |
 | **`STRING`** | **8 / 8 (100%)** | **3 / 3 (100%)** | Complete (`-TRAILING`, `/STRING`, `BLANK`, `CMOVE`, `CMOVE>`, `COMPARE`, `SEARCH`, `SLITERAL`, `REPLACES`, `SUBSTITUTE`, `UNESCAPE`); `-D ENABLE_STRING` |
 | **`DOUBLE`** | **20 / 20 (100%)** | **3 / 3 (100%)** | Complete 64-bit signed/unsigned double arithmetic, 96-bit `M*/`, trailing-`.` literals, `2LITERAL`, `2VALUE`+`TO`, `2ROT`, `DU<`; `-D ENABLE_DOUBLE` |
-| **`FILE`** | 2 / 21 (10%) | 1 / 8 (12%) | Deferred (requires FAT32 over SDIO) |
+| **`FILE`** | **21 / 21 (100%)** | **8 / 8 (100%)** | Complete FAT32 filesystem over microSD (`OPEN-FILE`, `CREATE-FILE`, `READ-LINE`, `WRITE-LINE`, `INCLUDED`, `INCLUDE`, `REQUIRE`, `REQUIRED`, `S\"`, `FAT-MOUNT`, `FAT-FORMAT`, `DIR`); `-D ENABLE_FILE` (Olimex boards) |
 | **`FLOAT`** | **31 / 31 (100%)** | 17 / 48 (35%) | Hardware `FPv4-SP` IEEE-754 `binary32` (256-deep `F:` stack, `FSQRT`, `FABS`, `FTRUNC`, `F~`, `F.`/`FS.`/`FE.`); `-D ENABLE_FLOAT` |
 | **`MEMORY`** | **3 / 3 (100%)** | — | Complete (`ALLOCATE`, `FREE`, `RESIZE` over 16 KB coalescing SRAM heap `0x20012000`–`0x20015FBF`); `-D ENABLE_MEMORY` |
 | **`XCHAR`** (Forth 2012) | **10 / 10 (100%)** | **11 / 11 (100%)** | Complete UTF-8 Unicode (`X-SIZE`, `XC!+`, `XC!+?`, `XC,`, `XC-SIZE`, `XC@+`, `XCHAR+`, `XCHAR-`, `XEMIT`, `XKEY`, `XKEY?`, `XHOLD`, `XC-WIDTH`, `X-WIDTH`, `+X/STRING`, `X\STRING-`, `-TRAILING-GARBAGE`, `EKEY>XCHAR`, `PARSE`); `-D ENABLE_XCHAR` |
 
 ## Key Features
-- **Pure Thumb-2 Assembly Boot & Kernel**: Zero C runtime or HAL overhead; 30.4–38.0 KB total Flash footprint with build-time `-D ENABLE_*` word-set selection.
-- **32-bit Direct-Threaded VM**: 12 of 13 ANS Forth 94 / Forth 2012 base word sets at **100%** (`CORE`, `EXCEPTION`+`EXT`, `SEARCH`+`EXT`, `LOCALS`+`EXT`, `BLOCK`+`EXT`, `DOUBLE`+`EXT`, `STRING`+`EXT`, `MEMORY`, `XCHAR`+`EXT`, `FLOAT` base, `TOOLS` base + 18/22 `TOOLS-EXT`, `FACILITY` base), plus `CASE`/`OF`/`ENDOF`/`ENDCASE`, `CREATE ... DOES>`, and interactive RAM compilation.
+- **Pure Thumb-2 Assembly Boot & Kernel**: Zero C runtime or HAL overhead; 30.6–44.1 KB total Flash footprint with build-time `-D ENABLE_*` word-set selection.
+- **32-bit Direct-Threaded VM**: **13 of 13 ANS Forth 94 / Forth 2012 base word sets at 100%** (`CORE`, `EXCEPTION`+`EXT`, `SEARCH`+`EXT`, `LOCALS`+`EXT`, `BLOCK`+`EXT`, `DOUBLE`+`EXT`, `STRING`+`EXT`, `MEMORY`, `XCHAR`+`EXT`, `FILE`+`EXT`, `FLOAT` base, `TOOLS` base + 18/22 `TOOLS-EXT`, `FACILITY` base), plus `CASE`/`OF`/`ENDOF`/`ENDCASE`, `CREATE ... DOES>`, and interactive RAM compilation.
 - **Persistent Flash Extended Dictionary (`0x08010000`, 64 KB)**:
   - `FLASH-SAVE`, `FLASH-RESET`, `FLASH-INFO`, writable SRAM-backed flashed variables (`VDP`), and full relocation of words using `LOCALS`.
 - **microSD (SDIO) & VT100 Block Editor (STM32-E407 / STM32-P407)**:
@@ -82,6 +82,7 @@ python3 tests/test_double.py --board p407 --port /dev/ttyUSB0
 python3 tests/test_string.py --board p407 --port /dev/ttyUSB0
 python3 tests/test_tools.py --board p407 --port /dev/ttyUSB0
 python3 tests/test_memory_xchar.py --board p407 --port /dev/ttyUSB0
+python3 tests/test_file.py --port /dev/ttyUSB1
 ```
 
 ## Documentation
@@ -93,6 +94,7 @@ python3 tests/test_memory_xchar.py --board p407 --port /dev/ttyUSB0
 - [STRING & STRING-EXT Word Sets](doc/features/17_string_wordset.md)
 - [TOOLS & TOOLS-EXT Word Sets](doc/features/18_tools_wordset.md)
 - [MEMORY & XCHAR Word Sets](doc/features/19_memory_xchar_wordsets.md)
+- [FILE & FILE-EXT over FAT32](doc/features/21_file_fat32.md)
 - [Multi-Board Architecture](doc/features/multi_board_architecture.md)
 - [Pure Assembly Boot](doc/features/pure_assembly_boot.md)
 

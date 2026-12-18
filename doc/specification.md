@@ -87,7 +87,8 @@ Each trampoline executes `ldr.w pc, [pc]; .long <target>` without altering `LR`,
 | `0x20015FC0`–`0x20015FFF` | 64 B | 4-Slot Block Cache Descriptors (`blk_num`, `flags`, `age`, `buf_addr`) |
 | `0x20016000`–`0x20016FFF` | 4 KB | 4 × 1024-byte Forth Block Buffers (`BLOCK`/`BUFFER`) |
 | `0x20017000`–`0x20017FFF` | 4 KB | `FLASH-SAVE` Relocation Map / `SD-PROBE` Scratch Sectors |
-| `0x20018000`–`0x2001DFFF` | 24 KB | Writable Flashed Variable Area (`VDP`) |
+| `0x20018000`–`0x2001CFFF` | 20 KB | Writable Flashed Variable Area (`VDP`) |
+| `0x2001D000`–`0x2001DFFF` | 4 KB | FAT32 Volume, 4 File Descriptors, Sector/FAT Caches, `REFILL` & `REQUIRED` Buffers |
 | `0x2001E000`–`0x2001FFFF` | 8 KB | Hardware Main Stack (`MSP`, top `0x20020000`) |
 
 ### User Area Slots (`UP = 0x20001040`)
@@ -173,13 +174,13 @@ Each board provides a standalone assembly file (`boards/<board>/src/boot_<board>
 | **Status LED** | `PA5` (Green LD2, active HIGH) | `PC13` (Green LED, active LOW) | `PE2` (`STAT1`, active HIGH) |
 | **Flash IAP (`0x08010000`)** | Runtime `DBANK` check: 2 KB Pages 32..63 or 4 KB Pages 16..31; 64-bit ECC writes | Sector 4 (64 KB, `SNB=4`); 32-bit (`x32`) writes @ 3.3 V | Sector 4 (64 KB, `SNB=4`); 32-bit (`x32`) writes @ 3.3 V |
 | **SDIO / SPI / BLOCK** | Omitted (`ENABLE_SD=0`, `ENABLE_BLOCK=0`) | SDIO 4-bit (`PC8`–`PC12`, `PD2` AF12, `sdio_e407.S`) | SPI3 (`PC10`/`PC11`/`PC12` AF6, `PD2` CS, 5.25 MHz, `sd_spi_p407.S`) |
-| **Kernel Size** | 31,160 bytes (5.9% of 512 KB) | 38,896 bytes (3.7% of 1024 KB) | 38,888 bytes (3.7% of 1024 KB) |
+| **Kernel Size** | 31,292 bytes (6.0% of 512 KB) | 45,128 bytes (4.3% of 1024 KB) | 45,112 bytes (4.3% of 1024 KB) |
 
 ---
 
 ## 6. ANS Forth 94 (ISO/IEC 15145:1997) & Forth 2012 Standards Compliance
 
-Full E407/P407 builds include **441 ROM words** across **12 complete (100% Base) word sets**; `ENVIRONMENT?` dynamically reflects active `-D ENABLE_*` build flags.
+Full E407/P407 builds include **475 ROM words** with **all 13 of 13 Base word sets at 100%**; `ENVIRONMENT?` dynamically reflects active `-D ENABLE_*` build flags.
 
 | Word Set | Base | Extension | Build Flag / Notes |
 | :--- | :---: | :---: | :--- |
@@ -192,7 +193,7 @@ Full E407/P407 builds include **441 ROM words** across **12 complete (100% Base)
 | **`TOOLS`** | **5 / 5 (100%)** | 18 / 22 (82%) | `ENABLE_TOOLS` (default `1`); `.S`, `?`, `DUMP`, `SEE` (Thumb-2 `BL`/trampoline decompiler), `WORDS`, `AHEAD`, `CS-PICK`, `CS-ROLL`, `FORGET`, `N>R`, `NR>`, `NAME>*`, `SYNONYM`, `TRAVERSE-WORDLIST`, `[IF]`/`[ELSE]`/`[THEN]`/`[DEFINED]`/`[UNDEFINED]` (omits `ASSEMBLER`/`CODE`/`;CODE`) |
 | **`STRING`** | **8 / 8 (100%)** | **3 / 3 (100%)** | `ENABLE_STRING` (default `1`); `-TRAILING`, `/STRING`, `BLANK`, `CMOVE`, `CMOVE>`, `COMPARE`, `SEARCH`, `SLITERAL`, `REPLACES`, `SUBSTITUTE`, `UNESCAPE` |
 | **`DOUBLE`** | **20 / 20 (100%)** | **3 / 3 (100%)** | `ENABLE_DOUBLE` (default `1`); 64-bit arithmetic, 96-bit `M*/`, trailing-`.` literals, `2LITERAL`, `2CONSTANT`, `2VARIABLE`, `2VALUE`+`TO`, `2ROT`, `DU<` |
-| **`FILE`** | 2 / 21 (10%) | 1 / 8 (12%) | Deferred (requires FAT32) |
+| **`FILE`** | **21 / 21 (100%)** | **8 / 8 (100%)** | `ENABLE_FILE` (defaults to `ENABLE_SD`); pure-assembly FAT32 over SDIO (E407) / SPI3 (P407) with `FAT-MOUNT`, `FAT-FORMAT`, `DIR`, `INCLUDED`, `REQUIRE`, `S\"` |
 | **`FLOAT`** | **31 / 31 (100%)** | 17 / 48 (35%) | `ENABLE_FLOAT` (default `1`); hardware `FPv4-SP` `binary32`, 256-deep `F:` stack, `FLASH-SAVE` `(FLIT)` support |
 | **`MEMORY`** | **3 / 3 (100%)** | — | `ENABLE_MEMORY` (default `1`); `ALLOCATE`, `FREE`, `RESIZE` over 16 KB coalescing SRAM heap (`0x20012000`–`0x20015FBF`) |
 | **`XCHAR`** (Forth 2012) | **10 / 10 (100%)** | **11 / 11 (100%)** | `ENABLE_XCHAR` (default `1`); native UTF-8 Unicode encoding/decoding, `XEMIT`/`XKEY`, `XHOLD`, `XC-WIDTH`/`X-WIDTH`, `-TRAILING-GARBAGE`, `PARSE` |

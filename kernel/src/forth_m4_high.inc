@@ -152,6 +152,14 @@
         .long 43 * 4
 #endif
 
+/* SRCID ( -- a-addr ) Current input source ID (0=console, -1=EVALUATE, >0=fileid) */
+    head SRCID_WORD, "SRCID", douser
+        .long 44 * 4
+
+/* SOURCE-ID ( -- 0 | -1 | fileid ) Return current input source identifier */
+    head SOURCE_ID, "SOURCE-ID", docolon
+        .long SRCID_WORD, FETCH, EXIT
+
 /* S0 ( -- a-addr ) Parameter stack top */
     head S0_WORD, "S0", docon
         .long 0x20001800
@@ -1101,6 +1109,8 @@
     head EVALUATE, "EVALUATE", docolon
         .long TICKSOURCE, TWOFETCH, TOR, TOR
         .long TOIN, FETCH, TOR
+        .long SRCID_WORD, FETCH, TOR
+        .long LIT, -1, SRCID_WORD, STORE
 #if ENABLE_BLOCK
         .long BLK_WORD, FETCH, TOR
         .long LIT, 0, BLK_WORD, STORE
@@ -1109,6 +1119,7 @@
 #if ENABLE_BLOCK
         .long RFROM, BLK_WORD, STORE
 #endif
+        .long RFROM, SRCID_WORD, STORE
         .long RFROM, TOIN, STORE
         .long RFROM, RFROM, TICKSOURCE, TWOSTORE
         .long EXIT
@@ -1182,8 +1193,21 @@
         adds psp, psp, #4      /* pop buffer addr */
         next
 
-/* REFILL ( -- flag ) Refill input source buffer (TIB or next BLOCK) */
+/* REFILL ( -- flag ) Refill input source buffer (FILE, BLOCK, or TIB) */
     head REFILL_WORD, "REFILL", docolon
+#if ENABLE_FILE
+        .long SRCID_WORD, FETCH, DUP, LIT, 0, GREATER, QBRANCH, 10f
+        .long LIT, FILE_LINE_BUF, LIT, 255, ROT, READ_LINE
+        .long QBRANCH, 11f
+        /* I/O error -> drop u2 flag, return FALSE */
+        .long TWODROP, FALSE_WORD, EXIT
+11:     .long QBRANCH, 12f
+        /* Line read -> set 'SOURCE = (FILE_LINE_BUF, u2), >IN = 0, return TRUE */
+        .long LIT, FILE_LINE_BUF, SWOP, TICKSOURCE, TWOSTORE
+        .long LIT, 0, TOIN, STORE, TRUE_WORD, EXIT
+12:     .long DROP, FALSE_WORD, EXIT
+10:     .long DROP
+#endif
 #if ENABLE_BLOCK
         .long BLK_WORD, FETCH, QDUP, QBRANCH, 1f
         .long ONEPLUS, DUP, BLK_WORD, STORE
@@ -1206,6 +1230,7 @@
         .long LIT, 0x20001000, LOCSP_WORD, STORE
 #endif
         .long LIT, 0, HANDLER_WORD, STORE
+        .long LIT, 0, SRCID_WORD, STORE
 #if ENABLE_BLOCK
         .long LIT, 0, BLK_WORD, STORE
 #endif
@@ -1516,7 +1541,22 @@
         .long ENV_EQ, QBRANCH, 27f
         .long TWODROP, TRUE_WORD, TRUE_WORD, EXIT
 #endif
-27:     .long TWODROP, FALSE_WORD, EXIT
+27:
+#if ENABLE_FILE
+        .long XSQUOTE
+        .byte 4
+        .ascii "FILE"
+        .balign 4
+        .long ENV_EQ, QBRANCH, 28f
+        .long TWODROP, TRUE_WORD, TRUE_WORD, EXIT
+28:     .long XSQUOTE
+        .byte 8
+        .ascii "FILE-EXT"
+        .balign 4
+        .long ENV_EQ, QBRANCH, 29f
+        .long TWODROP, TRUE_WORD, TRUE_WORD, EXIT
+#endif
+29:     .long TWODROP, FALSE_WORD, EXIT
 
 /* WORDS ( -- ) List words in top wordlist of search order */
     head WORDS, "WORDS", docolon
@@ -1622,6 +1662,11 @@ help_str_end:
 #if ENABLE_XCHAR
 /* Include Forth 2012 XCHAR (10/10) & XCHAR-EXT (11/11) UTF-8 Word Sets */
 #include "forth_xchar.inc"
+#endif
+
+#if ENABLE_FILE
+/* Include ANS 94 / Forth 2012 FILE (21/21) & FILE-EXT (8/8) over FAT32 */
+#include "forth_file.inc"
 #endif
 
 /* ROM DICTIONARY TAIL & USER INITIALIZATION ======================== */
