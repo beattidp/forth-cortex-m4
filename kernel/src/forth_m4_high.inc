@@ -922,17 +922,25 @@
 9:      /* Finish: stack is n_init mode */
         .long DROP, LOCALN_WORD, FETCH, EMIT_LALLOC, EXIT
 
-/* TO ( x "<spaces>name" -- ) Store into a local variable or 2VALUE */
+/* TO ( x "<spaces>name" -- ) Store into a local variable, VALUE, or 2VALUE */
     immed TO_WORD, "TO", docolon
         .long BL_WORD, WORD
         .long STATE_WORD, FETCH, QBRANCH, 2f
         .long DUP, COUNT, LOCAL_FIND, QBRANCH, 2f
         .long NIP, LIT, XLOCAL_STORE, COMMAXT, COMMA_WORD, EXIT
-2:
+2:      .long FIND, QBRANCH, 1f
+        .long TOBODY
+        /* Check single-cell VALUE (body: LIT addr FETCH EXIT) */
+        .long DUP, LIT, 8, PLUS, FETCH, LIT, FETCH, EQUAL, QBRANCH, 4f
+        .long CELLPLUS, FETCH                  /* data_addr */
+        .long STATE_WORD, FETCH, QBRANCH, 31f
+        .long LIT, LIT, COMMAXT, COMMA_WORD
+        .long LIT, STORE, COMMAXT, EXIT
+31:     .long STORE, EXIT
+4:
 #if ENABLE_DOUBLE
-        /* Check if name is a 2VALUE (body: LIT addr TWOFETCH EXIT) */
-        .long FIND, QBRANCH, 1f
-        .long TOBODY, DUP, LIT, 8, PLUS, FETCH, LIT, TWOFETCH, EQUAL, QBRANCH, 1f
+        /* Check double-cell 2VALUE (body: LIT addr TWOFETCH EXIT) */
+        .long DUP, LIT, 8, PLUS, FETCH, LIT, TWOFETCH, EQUAL, QBRANCH, 1f
         .long CELLPLUS, FETCH                  /* data_addr */
         .long STATE_WORD, FETCH, QBRANCH, 3f
         .long LIT, LIT, COMMAXT, COMMA_WORD
@@ -1051,16 +1059,45 @@
     head WITHIN, "WITHIN", docolon
         .long OVERR, MINUS, TOR, MINUS, RFROM, ULESS, EXIT
 
-/* ?NUMBER ( c-addr -- n -1 | c-addr 0 ) Convert counted string to number */
+/* ?NUMBER ( c-addr -- n -1 | c-addr 0 )
+ * Convert counted string to number, supporting Forth 2012 prefixes:
+ *   #dec, $hex, %bin, and 'c' character literals.
+ */
     head QNUMBER, "?NUMBER", docolon
-        .long DUP, LIT, 0, DUP, ROT, COUNT
-        .long QSIGN, TOR, TONUMBER
+        .long DUP, COUNT                       /* c-addr str len */
+        /* Check 'c' char literal (len == 3, str[0] == '\'', str[2] == '\'') */
+        .long DUP, LIT, 3, EQUAL, QBRANCH, 3f
+        .long OVERR, CFETCH, LIT, '\'', EQUAL, QBRANCH, 3f
+        .long OVERR, LIT, 2, PLUS, CFETCH, LIT, '\'', EQUAL, QBRANCH, 3f
+        .long DROP, CHARPLUS, CFETCH, NIP, LIT, -1, EXIT
+3:      /* Save BASE and check #, $, % prefixes (len >= 2) */
+        .long BASE_WORD, FETCH, TOR
+        .long DUP, LIT, 2, LESS, QBRANCH, 4f
+        .long BRANCH, 7f
+4:      .long OVERR, CFETCH
+        .long DUP, LIT, '#', EQUAL, QBRANCH, 5f
+        .long DROP, LIT, 10, BASE_WORD, STORE, LIT, 1, SLASHSTRING, BRANCH, 7f
+5:      .long DUP, LIT, '$', EQUAL, QBRANCH, 6f
+        .long DROP, LIT, 16, BASE_WORD, STORE, LIT, 1, SLASHSTRING, BRANCH, 7f
+6:      .long LIT, '%', EQUAL, QBRANCH, 7f
+        .long LIT, 2, BASE_WORD, STORE, LIT, 1, SLASHSTRING
+7:      /* stack: c-addr str' len'  R: saved_base */
+        .long LIT, 0, DUP, TWOSWAP             /* c-addr 0 0 str' len' */
+        .long QSIGN, TOR                       /* c-addr 0 0 str'' len''  R: base neg */
+        .long DUP, ZEROEQUAL, QBRANCH, 8f
+        /* Empty after prefix/sign -> fail */
+        .long RFROM, DROP, RFROM, BASE_WORD, STORE
+        .long TWODROP, TWODROP, LIT, 0, EXIT
+8:      .long TONUMBER
         .long QBRANCH, 1f
         /* Unconverted characters: failure */
-        .long RFROM, DROP, TWODROP, DROP, LIT, 0, EXIT
+        .long RFROM, DROP, RFROM, BASE_WORD, STORE
+        .long TWODROP, DROP, LIT, 0, EXIT
 1:      /* All characters converted: success */
-        .long TWODROP, NIP, RFROM, QBRANCH, 2f, NEGATE
-2:      .long LIT, -1, EXIT
+        .long TWODROP, NIP
+        .long RFROM, QBRANCH, 2f, NEGATE
+2:      .long RFROM, BASE_WORD, STORE
+        .long LIT, -1, EXIT
 
 /* INTERPRET ( c-addr u -- ) Outer text interpreter */
     head INTERPRET, "INTERPRET", docolon
@@ -1419,6 +1456,12 @@
         .byte 4
         .ascii "CORE"
         .balign 4
+        .long ENV_EQ, QBRANCH, 101f
+        .long TWODROP, TRUE_WORD, TRUE_WORD, EXIT
+101:    .long XSQUOTE
+        .byte 8
+        .ascii "CORE-EXT"
+        .balign 4
         .long ENV_EQ, QBRANCH, 11f
         .long TWODROP, TRUE_WORD, TRUE_WORD, EXIT
 11:     .long XSQUOTE
@@ -1461,8 +1504,17 @@
         .byte 8
         .ascii "FACILITY"
         .balign 4
+        .long ENV_EQ, QBRANCH, 161f
+        .long TWODROP, TRUE_WORD, TRUE_WORD, EXIT
+161:
+#if ENABLE_FACILITY_EXT
+        .long XSQUOTE
+        .byte 12
+        .ascii "FACILITY-EXT"
+        .balign 4
         .long ENV_EQ, QBRANCH, 17f
         .long TWODROP, TRUE_WORD, TRUE_WORD, EXIT
+#endif
 17:
 #if ENABLE_FLOAT
         .long XSQUOTE
@@ -1614,6 +1666,9 @@ help_str_end:
         .long LATEST_WORD, FETCH, UINIT_WORD, LIT, 7 * 4, PLUS, STORE
         .long EXIT
 
+/* Include Remaining CORE-EXT Words (49/49 = 100%) */
+#include "forth_core_ext.inc"
+
 #if ENABLE_FLASH_DICT
 /* Include Persistent Flash Extended Dictionary Words */
 #include "forth_flash.inc"
@@ -1667,6 +1722,11 @@ help_str_end:
 #if ENABLE_FILE
 /* Include ANS 94 / Forth 2012 FILE (21/21) & FILE-EXT (8/8) over FAT32 */
 #include "forth_file.inc"
+#endif
+
+#if ENABLE_FACILITY_EXT
+/* Include Forth 2012 FACILITY-EXT (37/37 = 100%) */
+#include "forth_facility_ext.inc"
 #endif
 
 /* ROM DICTIONARY TAIL & USER INITIALIZATION ======================== */

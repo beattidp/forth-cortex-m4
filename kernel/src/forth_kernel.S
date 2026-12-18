@@ -122,6 +122,9 @@
 #ifndef ENABLE_FILE
 #define ENABLE_FILE ENABLE_SD
 #endif
+#ifndef ENABLE_FACILITY_EXT
+#define ENABLE_FACILITY_EXT 1
+#endif
 
     /* Include Primitives */
 #include "forth_m4_prim.inc"

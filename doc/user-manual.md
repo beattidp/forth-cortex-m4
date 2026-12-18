@@ -180,6 +180,7 @@ Optional word sets can be omitted per board via `-D` flags in `platformio.ini`:
 - `ENABLE_MEMORY` (default `1`)
 - `ENABLE_XCHAR` (default `1`)
 - `ENABLE_FILE` (defaults to `ENABLE_SD`; `1` on E407/P407, `0` on Nucleo-G474RE)
+- `ENABLE_FACILITY_EXT` (default `1`)
 - `ENABLE_SD` (`1` on `olimex_e407` / `olimex_p407`, `0` on `nucleo_g474re`)
 - `ENABLE_BLOCK` (defaults to `ENABLE_SD`; omitting reclaims ~4 KB Flash + 4 KB SRAM)
 - `ENABLE_EDITOR` (defaults to `ENABLE_BLOCK`)
@@ -226,12 +227,12 @@ You can query supported word sets at runtime using `ENVIRONMENT?` (e.g., `: Q S"
 
 | Word Set | Base | Extension | Notes |
 | :--- | :---: | :---: | :--- |
-| **`CORE`** (ANS 94 & Forth 2012) | **133 / 133 (100%)** | 19/46 (94) · 18/49 (2012) | Standard word names are case-sensitive uppercase |
+| **`CORE`** (ANS 94 & Forth 2012) | **133 / 133 (100%)** | **49 / 49 (100%)** | Full `CORE` + `CORE-EXT` + Forth 2012 `#`/`$`/`%`/`'c'` prefixes |
 | **`EXCEPTION`** | **2 / 2 (100%)** | **2 / 2 (100%)** | `CATCH`, `THROW`, `ABORT`, `ABORT"` |
 | **`SEARCH`** | **9 / 9 (100%)** | **5 / 5 (100%)** | Full search-order word set + `VOCABULARY` |
 | **`LOCALS`** | **1 / 1 (100%)** | **2 / 2 (100%)** | `(LOCAL)`, `LOCALS\|`, `{: ... :}`, `TO` (`ENABLE_LOCALS`) |
 | **`BLOCK`** | **8 / 8 (100%)** | **6 / 6 (100%)** | Enabled on `olimex_e407` & `olimex_p407` (`ENABLE_BLOCK=1`) |
-| **`FACILITY`** | **3 / 3 (100%)** | 0 / 37 (0%) | `AT-XY`, `KEY?`, `PAGE` |
+| **`FACILITY`** | **3 / 3 (100%)** | **37 / 37 (100%)** | `AT-XY`, `KEY?`, `PAGE`, structures, `MS`, `TIME&DATE`, `EMIT?`, VT100 `EKEY` + 25 `K-*` (`ENABLE_FACILITY_EXT=1`) |
 | **`FLOAT`** | **31 / 31 (100%)** | 17 / 48 (35%) | Hardware `FPv4-SP` `binary32` (`ENABLE_FLOAT=1`) |
 | **`DOUBLE`** | **20 / 20 (100%)** | **3 / 3 (100%)** | 64-bit double-cell arithmetic, 96-bit `M*/`, trailing-`.` literals, `2VALUE`+`TO` (`ENABLE_DOUBLE=1`) |
 | **`STRING`** | **8 / 8 (100%)** | **3 / 3 (100%)** | `-TRAILING`, `BLANK`, `COMPARE`, `SEARCH`, `SLITERAL`, `REPLACES`, `SUBSTITUTE`, `UNESCAPE` (`ENABLE_STRING=1`) |

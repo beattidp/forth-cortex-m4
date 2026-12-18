@@ -174,22 +174,22 @@ Each board provides a standalone assembly file (`boards/<board>/src/boot_<board>
 | **Status LED** | `PA5` (Green LD2, active HIGH) | `PC13` (Green LED, active LOW) | `PE2` (`STAT1`, active HIGH) |
 | **Flash IAP (`0x08010000`)** | Runtime `DBANK` check: 2 KB Pages 32..63 or 4 KB Pages 16..31; 64-bit ECC writes | Sector 4 (64 KB, `SNB=4`); 32-bit (`x32`) writes @ 3.3 V | Sector 4 (64 KB, `SNB=4`); 32-bit (`x32`) writes @ 3.3 V |
 | **SDIO / SPI / BLOCK** | Omitted (`ENABLE_SD=0`, `ENABLE_BLOCK=0`) | SDIO 4-bit (`PC8`–`PC12`, `PD2` AF12, `sdio_e407.S`) | SPI3 (`PC10`/`PC11`/`PC12` AF6, `PD2` CS, 5.25 MHz, `sd_spi_p407.S`) |
-| **Kernel Size** | 31,292 bytes (6.0% of 512 KB) | 45,128 bytes (4.3% of 1024 KB) | 45,112 bytes (4.3% of 1024 KB) |
+| **Kernel Size** | 35,372 bytes (6.7% of 512 KB) | 49,212 bytes (4.7% of 1024 KB) | 49,196 bytes (4.7% of 1024 KB) |
 
 ---
 
 ## 6. ANS Forth 94 (ISO/IEC 15145:1997) & Forth 2012 Standards Compliance
 
-Full E407/P407 builds include **475 ROM words** with **all 13 of 13 Base word sets at 100%**; `ENVIRONMENT?` dynamically reflects active `-D ENABLE_*` build flags.
+Full E407/P407 builds include **538 ROM words** with **all 13 of 13 Base word sets at 100%** and **11 of 13 Extension word sets at 100%**; `ENVIRONMENT?` dynamically reflects active `-D ENABLE_*` build flags.
 
 | Word Set | Base | Extension | Build Flag / Notes |
 | :--- | :---: | :---: | :--- |
-| **`CORE`** (ANS 94 & Forth 2012) | **133 / 133 (100%)** | 19/46 (ANS 94) · 18/49 (2012) | Always enabled; `FIND` is currently case-sensitive (uppercase standard names); Forth 2012 `#`/`$`/`%` prefixes not yet implemented |
+| **`CORE`** (ANS 94 & Forth 2012) | **133 / 133 (100%)** | **49 / 49 (100%)** | Always enabled; full `CORE-EXT` (`VALUE`, `DEFER`/`IS`/`ACTION-OF`, `:NONAME`, `?DO`, `MARKER`, `C"`, `PARSE-NAME`, `2>R`/`2R>`/`2R@`, `ROLL`, `HOLDS`, `SAVE-INPUT`/`RESTORE-INPUT`) + Forth 2012 `#`/`$`/`%`/`'c'` prefixes |
 | **`EXCEPTION`** | **2 / 2 (100%)** | **2 / 2 (100%)** | Always enabled (`CATCH`, `THROW`, `ABORT`, `ABORT"`); saves/restores `LOCSP` |
 | **`SEARCH`** | **9 / 9 (100%)** | **5 / 5 (100%)** | Always enabled + `VOCABULARY` (16-deep `CONTEXT`) |
 | **`LOCALS`** | **1 / 1 (100%)** | **2 / 2 (100%)** | `ENABLE_LOCALS` (default `1`); `(LOCAL)`, `LOCALS\|`, `{: ... :}`, `TO` |
 | **`BLOCK`** | **8 / 8 (100%)** | **6 / 6 (100%)** | `ENABLE_BLOCK` (`1` on E407/P407, `0` on G474); 4 KB LRU cache + vectored `'BLK-READ`/`'BLK-WRITE` |
-| **`FACILITY`** | **3 / 3 (100%)** | 0 / 37 (0%) | Base always enabled (`AT-XY`, `KEY?`, `PAGE`) |
+| **`FACILITY`** | **3 / 3 (100%)** | **37 / 37 (100%)** | `ENABLE_FACILITY_EXT` (default `1`); structures (`BEGIN-STRUCTURE`/`FIELD:`/`CFIELD:`/`+FIELD`/`END-STRUCTURE`), DWT `MS` & `TIME&DATE`, `EMIT?`, VT100 `EKEY`/`EKEY?`/`EKEY>CHAR`/`EKEY>FKEY` + 25 `K-*` constants |
 | **`TOOLS`** | **5 / 5 (100%)** | 18 / 22 (82%) | `ENABLE_TOOLS` (default `1`); `.S`, `?`, `DUMP`, `SEE` (Thumb-2 `BL`/trampoline decompiler), `WORDS`, `AHEAD`, `CS-PICK`, `CS-ROLL`, `FORGET`, `N>R`, `NR>`, `NAME>*`, `SYNONYM`, `TRAVERSE-WORDLIST`, `[IF]`/`[ELSE]`/`[THEN]`/`[DEFINED]`/`[UNDEFINED]` (omits `ASSEMBLER`/`CODE`/`;CODE`) |
 | **`STRING`** | **8 / 8 (100%)** | **3 / 3 (100%)** | `ENABLE_STRING` (default `1`); `-TRAILING`, `/STRING`, `BLANK`, `CMOVE`, `CMOVE>`, `COMPARE`, `SEARCH`, `SLITERAL`, `REPLACES`, `SUBSTITUTE`, `UNESCAPE` |
 | **`DOUBLE`** | **20 / 20 (100%)** | **3 / 3 (100%)** | `ENABLE_DOUBLE` (default `1`); 64-bit arithmetic, 96-bit `M*/`, trailing-`.` literals, `2LITERAL`, `2CONSTANT`, `2VARIABLE`, `2VALUE`+`TO`, `2ROT`, `DU<` |
