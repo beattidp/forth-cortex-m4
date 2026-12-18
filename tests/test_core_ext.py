@@ -104,6 +104,11 @@ def main() -> None:
         expect(ft, ": T-SI SAVE-INPUT RESTORE-INPUT . ; T-SI", "0 ", "SAVE-INPUT / RESTORE-INPUT")
         expect(ft, ": MY-IF [COMPILE] IF ; IMMEDIATE  : T-CI MY-IF 11 ELSE 22 THEN ;  TRUE T-CI . FALSE T-CI .", "11 22 ", "[COMPILE] immediate word")
 
+        # 11. SwiftForth-style GILD / EMPTY RAM checkpointing
+        expect(ft, ": KEEP-ME 123 ; GILD  : DROP-ME 456 ;  [DEFINED] KEEP-ME . [DEFINED] DROP-ME .", "-1 -1 ", "GILD marks checkpoint")
+        expect(ft, "EMPTY  [DEFINED] KEEP-ME . [UNDEFINED] DROP-ME .  KEEP-ME .", "-1 -1 123 ", "EMPTY rolls back to GILD protecting KEEP-ME")
+        expect(ft, ": DROP-ME2 789 ;  EMPTY  [DEFINED] KEEP-ME . [UNDEFINED] DROP-ME2 .", "-1 -1 ", "EMPTY can be repeated without losing GILD")
+
         expect(ft, "DEPTH .", "0 ", "Stack clean (DEPTH=0)")
         print("\n=== ALL 100% CORE-EXT (49/49) + PREFIXES HARDWARE TESTS PASSED! ===")
     finally:

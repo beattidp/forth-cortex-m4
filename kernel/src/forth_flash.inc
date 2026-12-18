@@ -920,6 +920,7 @@ fi_end_e:
         .long XFLASHSAVE        /* ( status ) */
         .long DUP, ZEROEQUAL, QBRANCH, 1f
         .long DROP
+        .long LIT, 0, GILD_DP_ADDR, STORE
         .long XSQUOTE
         .byte (fs_ok_e - fs_ok_s)
 fs_ok_s:
@@ -950,6 +951,7 @@ fs_err_e:
         .long XFLASHRESET       /* ( status ) */
         .long DUP, ZEROEQUAL, QBRANCH, 1f
         .long DROP
+        .long LIT, 0, GILD_DP_ADDR, STORE
         .long XSQUOTE
         .byte (fr_ok_e - fr_ok_s)
 fr_ok_s:

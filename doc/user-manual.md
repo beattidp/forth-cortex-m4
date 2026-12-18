@@ -241,6 +241,54 @@ You can query supported word sets at runtime using `ENVIRONMENT?` (e.g., `: Q S"
 | **`XCHAR`** (Forth 2012) | **10 / 10 (100%)** | **11 / 11 (100%)** | Complete UTF-8 Unicode word set (`ENABLE_XCHAR=1`) |
 | **`FILE`** | **21 / 21 (100%)** | **8 / 8 (100%)** | Pure-assembly FAT32 on microSD (`ENABLE_FILE=1` on E407/P407; `FAT-MOUNT`, `FAT-FORMAT`, `DIR`, `INCLUDED`, `REQUIRE`, `S\"`) |
 
+## 6d. Custom & Non-Standard Commands — Examples
+
+### RAM Checkpointing with `GILD` and `EMPTY` (SwiftForth-Style)
+Use `GILD` to protect loaded libraries or utility words in RAM while iteratively prototyping new words, then run `EMPTY` to discard everything defined after `GILD` (without affecting `FLASH-SAVE`d words):
+```forth
+: HELPER  DUP * ;
+GILD                 \ Protect HELPER from future EMPTY calls
+
+: EXPERIMENT  HELPER 1+ ;
+5 EXPERIMENT .       \ -> 26
+EMPTY                \ Removes EXPERIMENT; HELPER stays defined!
+5 HELPER .           \ -> 25
+```
+If `GILD` has not been called yet, `EMPTY` rolls back all transient RAM definitions to the clean post-boot / post-`FLASH-SAVE` state.
+
+### FAT32 File Workflow & `INCLUDE` / `REQUIRE` (Olimex E407 & P407)
+```forth
+FAT-MOUNT .          \ 0 = mounted (or run FAT-FORMAT . on a blank card)
+DIR                  \ List 8.3 files in root directory
+
+\ Write a Forth source file to microSD
+VARIABLE FID
+S" MATH.FTH" R/W CREATE-FILE THROW FID !
+S" : CUBE  DUP DUP * * ;" FID @ WRITE-LINE THROW
+FID @ CLOSE-FILE THROW
+
+\ Load and execute directly from microSD
+REQUIRE MATH.FTH     \ Loads once; subsequent REQUIRE MATH.FTH is a no-op
+4 CUBE .             \ -> 64
+```
+
+### Structures (`FACILITY-EXT`) & Forth 2012 Prefixes (`CORE-EXT`)
+```forth
+BEGIN-STRUCTURE SENSOR
+  FIELD:  S.ID
+  FIELD:  S.TEMP
+  CFIELD: S.FLAGS
+END-STRUCTURE
+
+CREATE DEV0 SENSOR ALLOT
+$1A  DEV0 S.ID !     \ Hex prefix ($)
+#25  DEV0 S.TEMP !   \ Decimal prefix (#)
+%101 DEV0 S.FLAGS C! \ Binary prefix (%)
+'A'  EMIT            \ Character literal -> A
+```
+
+See [`doc/specification.md`](specification.md#7-custom-platform--non-standard-extensions-reference) for the complete reference table of all custom and platform words.
+
 ---
 
 ## 7. Troubleshooting

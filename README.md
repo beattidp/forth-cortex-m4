@@ -6,13 +6,13 @@ Pure-assembly **CamelForth 32-bit Direct-Threaded Code (DTC)** kernel for ARM Co
 
 | Board | MCU | Frequency | Firmware Size | Console Port | Debug / Upload | Board Directory |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **ST Nucleo-G474RE** | STM32G474RET6 | 170 MHz | 34.5 KB (6.7%) | LPUART1 (`PA2`/`PA3`) @ 115200 | ST-LINK V3E (OpenOCD) | [`boards/nucleo_g474re/`](boards/nucleo_g474re/) |
-| **Olimex STM32-E407** | STM32F407ZGT6 | 168 MHz | 48.1 KB (4.7%) | USART3 (`PD8`/`PD9`) @ 115200 | Segger J-Link (JTAG) | [`boards/olimex_e407/`](boards/olimex_e407/) |
-| **Olimex STM32-P407** | STM32F407ZGT6 | 168 MHz | 48.0 KB (4.7%) | USART3 / `RS232_2` (`PD8`/`PD9`) or USART6 / `RS232_1` (`PC6`/`PG9`) @ 115200 | Segger J-Link (JTAG) | [`boards/olimex_p407/`](boards/olimex_p407/) |
+| **ST Nucleo-G474RE** | STM32G474RET6 | 170 MHz | 34.9 KB (6.8%) | LPUART1 (`PA2`/`PA3`) @ 115200 | ST-LINK V3E (OpenOCD) | [`boards/nucleo_g474re/`](boards/nucleo_g474re/) |
+| **Olimex STM32-E407** | STM32F407ZGT6 | 168 MHz | 48.4 KB (4.7%) | USART3 (`PD8`/`PD9`) @ 115200 | Segger J-Link (JTAG) | [`boards/olimex_e407/`](boards/olimex_e407/) |
+| **Olimex STM32-P407** | STM32F407ZGT6 | 168 MHz | 48.4 KB (4.7%) | USART3 / `RS232_2` (`PD8`/`PD9`) or USART6 / `RS232_1` (`PC6`/`PG9`) @ 115200 | Segger J-Link (JTAG) | [`boards/olimex_p407/`](boards/olimex_p407/) |
 
 ## Standards Compliance (ANS Forth 94 / ISO/IEC 15145:1997 & Forth 2012)
 
-Full E407/P407 builds contain **538 ROM words** with **all 13 of 13 ANS Forth 94 / Forth 2012 Base word sets at 100%** and **11 of 13 word sets at 100% Extension**. Optional word sets can be omitted per board via `-D ENABLE_*` flags in `platformio.ini` (e.g., `ENABLE_SD=0`, `ENABLE_BLOCK=0`, `ENABLE_FILE=0` on Nucleo-G474RE).
+Full E407/P407 builds contain **542 ROM words** with **all 13 of 13 ANS Forth 94 / Forth 2012 Base word sets at 100%** and **11 of 13 word sets at 100% Extension**, plus SwiftForth-style `GILD`/`EMPTY`, Flash persistence, microSD/FAT32, and VT100 block editor extensions (documented in [`doc/specification.md`](doc/specification.md#7-custom-platform--non-standard-extensions-reference) and [`doc/user-manual.md`](doc/user-manual.md)). Optional word sets can be omitted per board via `-D ENABLE_*` flags in `platformio.ini` (e.g., `ENABLE_SD=0`, `ENABLE_BLOCK=0`, `ENABLE_FILE=0` on Nucleo-G474RE).
 
 | Word Set | Base | Extension | Status / Build Flag |
 | :--- | :---: | :---: | :--- |

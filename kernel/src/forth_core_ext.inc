@@ -228,3 +228,50 @@
 /* [COMPILE] ( "<spaces>name" -- ) Compile next word unconditionally */
     immed BRAC_COMPILE, "[COMPILE]", docolon
         .long TICK, COMMAXT, EXIT
+
+/* ===================================================================
+ * SwiftForth-Style RAM Dictionary Checkpointing (GILD / EMPTY)
+ * =================================================================== */
+
+    .section .bss.gild_state, "aw", %nobits
+    .balign 4
+gild_dp:
+    .space 4
+gild_latest:
+    .space 4
+    .text
+
+/* (GILD-DP) ( -- a-addr ) Address of gilded DP checkpoint */
+    head GILD_DP_ADDR, "(GILD-DP)", docode
+        str   tos, [psp, #-4]!
+        ldr   tos, =gild_dp
+        next
+
+/* (GILD-LATEST) ( -- a-addr ) Address of gilded FORTH-WORDLIST head */
+    head GILD_LAT_ADDR, "(GILD-LATEST)", docode
+        str   tos, [psp, #-4]!
+        ldr   tos, =gild_latest
+        next
+
+    .ltorg
+
+/* GILD ( -- ) Protect all current RAM definitions from future EMPTY rollbacks */
+    head GILD_WORD, "GILD", docolon
+        .long HERE_WORD, GILD_DP_ADDR, STORE
+        .long FORTH_WL, FETCH, GILD_LAT_ADDR, STORE
+        .long EXIT
+
+/* EMPTY ( -- ) Roll back RAM dictionary to last GILD checkpoint (or boot/Flash state) */
+    head EMPTY_WORD, "EMPTY", docolon
+        .long GILD_DP_ADDR, FETCH, QDUP, QBRANCH, 1f
+        .long DP_WORD, STORE
+        .long GILD_LAT_ADDR, FETCH, FORTH_WL, STORE
+        .long ONLY_WORD, FORTH_WORD, DEFINITIONS_WORD, EXIT
+1:      /* No GILD called yet -> roll back to clean post-boot / post-FLASH-SAVE RAM base */
+        .long LIT, 0x20002000, DP_WORD, STORE
+        /* Walk FORTH-WORDLIST down until NFA < 0x20002000 (ROM or Flash) */
+        .long FORTH_WL, FETCH
+2:      .long DUP, LIT, 0x20002000, ULESS, ZEROEQUAL, QBRANCH, 3f
+        .long NFATOLFA, FETCH, BRANCH, 2b
+3:      .long FORTH_WL, STORE
+        .long ONLY_WORD, FORTH_WORD, DEFINITIONS_WORD, EXIT

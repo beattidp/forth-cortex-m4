@@ -174,13 +174,13 @@ Each board provides a standalone assembly file (`boards/<board>/src/boot_<board>
 | **Status LED** | `PA5` (Green LD2, active HIGH) | `PC13` (Green LED, active LOW) | `PE2` (`STAT1`, active HIGH) |
 | **Flash IAP (`0x08010000`)** | Runtime `DBANK` check: 2 KB Pages 32..63 or 4 KB Pages 16..31; 64-bit ECC writes | Sector 4 (64 KB, `SNB=4`); 32-bit (`x32`) writes @ 3.3 V | Sector 4 (64 KB, `SNB=4`); 32-bit (`x32`) writes @ 3.3 V |
 | **SDIO / SPI / BLOCK** | Omitted (`ENABLE_SD=0`, `ENABLE_BLOCK=0`) | SDIO 4-bit (`PC8`–`PC12`, `PD2` AF12, `sdio_e407.S`) | SPI3 (`PC10`/`PC11`/`PC12` AF6, `PD2` CS, 5.25 MHz, `sd_spi_p407.S`) |
-| **Kernel Size** | 35,372 bytes (6.7% of 512 KB) | 49,212 bytes (4.7% of 1024 KB) | 49,196 bytes (4.7% of 1024 KB) |
+| **Kernel Size** | 35,688 bytes (6.8% of 512 KB) | 49,528 bytes (4.7% of 1024 KB) | 49,512 bytes (4.7% of 1024 KB) |
 
 ---
 
 ## 6. ANS Forth 94 (ISO/IEC 15145:1997) & Forth 2012 Standards Compliance
 
-Full E407/P407 builds include **538 ROM words** with **all 13 of 13 Base word sets at 100%** and **11 of 13 Extension word sets at 100%**; `ENVIRONMENT?` dynamically reflects active `-D ENABLE_*` build flags.
+Full E407/P407 builds include **542 ROM words** with **all 13 of 13 Base word sets at 100%** and **11 of 13 Extension word sets at 100%**; `ENVIRONMENT?` dynamically reflects active `-D ENABLE_*` build flags.
 
 | Word Set | Base | Extension | Build Flag / Notes |
 | :--- | :---: | :---: | :--- |
@@ -197,3 +197,59 @@ Full E407/P407 builds include **538 ROM words** with **all 13 of 13 Base word se
 | **`FLOAT`** | **31 / 31 (100%)** | 17 / 48 (35%) | `ENABLE_FLOAT` (default `1`); hardware `FPv4-SP` `binary32`, 256-deep `F:` stack, `FLASH-SAVE` `(FLIT)` support |
 | **`MEMORY`** | **3 / 3 (100%)** | — | `ENABLE_MEMORY` (default `1`); `ALLOCATE`, `FREE`, `RESIZE` over 16 KB coalescing SRAM heap (`0x20012000`–`0x20015FBF`) |
 | **`XCHAR`** (Forth 2012) | **10 / 10 (100%)** | **11 / 11 (100%)** | `ENABLE_XCHAR` (default `1`); native UTF-8 Unicode encoding/decoding, `XEMIT`/`XKEY`, `XHOLD`, `XC-WIDTH`/`X-WIDTH`, `-TRAILING-GARBAGE`, `PARSE` |
+
+---
+
+## 7. Custom, Platform & Non-Standard Extensions Reference
+
+In addition to the 13 ANS Forth 94 / Forth 2012 standard word sets, `forth-cortex-m4` provides the following platform and interactive development words:
+
+### RAM Dictionary Checkpointing (SwiftForth-Style)
+| Word | Stack Effect | Description |
+| :--- | :--- | :--- |
+| **`GILD`** | `( -- )` | Records the current `DP` and `FORTH-WORDLIST` head as the rollback checkpoint, protecting all RAM definitions compiled prior to `GILD` from future `EMPTY` calls. |
+| **`EMPTY`** | `( -- )` | Rolls back transient RAM definitions to the last `GILD` checkpoint (or to the clean post-boot / post-`FLASH-SAVE` state if `GILD` has not been called) and resets `ONLY FORTH DEFINITIONS` without modifying Flash. |
+
+### Persistent Flash Extended Dictionary (`-D ENABLE_FLASH_DICT=1`)
+| Word | Stack Effect | Description |
+| :--- | :--- | :--- |
+| **`FLASH-SAVE`** | `( -- )` | Relocates all RAM dictionary words (`0x20002000..DP`) into the 64 KB Flash Extended Dictionary (`0x08010000`), binds variables to writable SRAM (`VDP`), resets `DP = 0x20002000`, and clears the RAM `GILD` checkpoint. |
+| **`FLASH-RESET`** | `( -- )` | Erases the Flash Extended Dictionary (`0x08010000`), restoring the bare ROM dictionary. |
+| **`FLASH-INFO`** | `( -- )` | Displays Flash Extended Dictionary byte usage (`used / 65536`) and writable `VDP` variable usage. |
+
+### microSD HAL & Partition Inspector (`-D ENABLE_SD=1`, Olimex E407/P407)
+| Word | Stack Effect | Description |
+| :--- | :--- | :--- |
+| **`SD-INIT`** | `( -- ior )` | Initializes the microSD card (SDIO on E407, SPI3 on P407); returns `0` on success or a negative error code. |
+| **`SD-INFO`** | `( -- )` | Prints card type (`SDHC/SDXC` or `SDSC`), RCA, total 512-byte sectors, and capacity in MB. |
+| **`SD-PROBE`** | `( -- )` | Read-only partition table inspector: reports `0x55AA` MBR entries, GPT (`EFI PART`), and BSD disklabel partitions. |
+| **`SD-READ`** | `( addr lba -- ior )` | Reads one 512-byte sector at `lba` into `addr`. |
+| **`SD-WRITE`** | `( addr lba -- ior )` | Writes one 512-byte sector from `addr` to `lba`. |
+
+### FAT32 Volume Utilities (`-D ENABLE_FILE=1`, Olimex E407/P407)
+| Word | Stack Effect | Description |
+| :--- | :--- | :--- |
+| **`FAT-MOUNT`** | `( -- ior )` | Auto-detects and mounts a FAT32 partition (superfloppy LBA 0, MBR `0x0B`/`0x0C`, or GPT); returns `0` on success. |
+| **`FAT-FORMAT`** | `( -- ior )` | Formats the microSD card with a clean MBR (`type=0x0C`, start LBA 2048), FAT32 BPB/FSInfo, FAT1/FAT2, and root directory, then mounts it. |
+| **`DIR`** | `( -- )` | Lists 8.3 filenames in the mounted FAT32 root directory. |
+
+### Block Storage & VT100 Editor (`-D ENABLE_BLOCK=1`, `-D ENABLE_EDITOR=1`)
+| Word | Stack Effect | Description |
+| :--- | :--- | :--- |
+| **`BLOCK-OFFSET`** | `( -- a-addr )` | User variable holding the base 512-byte SD LBA for Forth block `0` (default `0`). |
+| **`'BLK-READ`** / **`'BLK-WRITE`** | `( -- a-addr )` | Vectored execution tokens `( addr blk -- ior )` allowing `BLOCK`/`BUFFER`/`FLUSH` to target raw SD sectors, a partition offset, or RAM/file backends. |
+| **`EDIT`** | `( u -- )` | Launches the full-screen VT100 16×64 interactive editor on block `u` (`Ctrl-S` save, `Ctrl-W` wipe, `Ctrl-N`/`Ctrl-P` next/prev, `Ctrl-Q` quit). |
+| **`WIPE`** | `( u -- )` | Fills block `u` with ASCII spaces (`0x20`) and marks it dirty (`UPDATE`). |
+
+### Vocabularies, Introspection & Low-Level Utilities
+| Word | Stack Effect | Description |
+| :--- | :--- | :--- |
+| **`VOCABULARY`** | `( "<spaces>name" -- )` | Creates a named wordlist that replaces the top of the search order when executed. |
+| **`XT>NFA`** | `( xt -- nfa \| 0 )` | Reverse-maps an execution token to its Name Field Address across the active search order. |
+| **`DECODE-BL`** | `( xt -- target \| 0 )` | Decodes the 32-bit Thumb-2 `BL` action at `xt` (following RAM trampolines), returning `0` for `CODE` primitives. |
+| **`.HEX`** / **`.HEX2`** / **`.HEX8`** / **`.N`** | `( u -- )` | Non-`BASE`-altering unsigned hex (variable / 2-digit / 8-digit) and spaceless decimal formatters. |
+| **`NFA>LFA`** / **`NFA>CFA`** / **`IMMED?`** | `( nfa -- addr \| flag )` | CamelForth dictionary header navigation helpers. |
+| **`SP@`** / **`SP!`** / **`RP@`** / **`RP!`** | `( -- a-addr )` / `( a-addr -- )` | Direct parameter and return stack pointer access. |
+| **`FSP`** / **`FPREC`** | `( -- a-addr )` | Hardware FPU stack pointer (`0x20000800` top) and `F.`/`FS.`/`FE.` precision user variables. |
+| **`HIDE`** / **`REVEAL`** | `( -- )` | Sets/clears the smudge bit (`0x80`) on `LASTNFA`. |
+| **`SAVEU`** | `( -- )` | Copies current `DP` and `LATEST` into the `UINIT` table. |

@@ -16,3 +16,4 @@
    - `tests/test_core_ext.py`: **23/23 passed**.
    - `tests/test_facility_ext.py`: **14/14 passed** (including live VT100 `ESC[A` → `K-UP` decoding).
 5. **Updated documentation**: `README.md`, `doc/specification.md`, `doc/user-manual.md`, `doc/features/22_core_ext_facility_ext.md`.
+6. **Added SwiftForth-style `GILD` / `EMPTY`** RAM checkpointing (`kernel/src/forth_core_ext.inc` + `FLASH-SAVE` sync in `forth_flash.inc`), verified live on STM32-E407 (**26/26** passed in `tests/test_core_ext.py`), and documented all custom/platform/non-standard commands with reference tables and examples in `doc/specification.md` (Section 7) and `doc/user-manual.md` (Section 6d).
