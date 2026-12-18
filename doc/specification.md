@@ -172,7 +172,7 @@ Each board provides a standalone assembly file (`boards/<board>/src/boot_<board>
 | **Console UART** | LPUART1 (`PA2` TX / `PA3` RX, AF12), 115200 8N1 | USART3 (`PD8` TX / `PD9` RX, AF7), 115200 8N1 | USART6 / `RS232_1` (`PC6` TX / `PG9` RX, AF8, DCE), 115200 8N1 |
 | **Status LED** | `PA5` (Green LD2, active HIGH) | `PC13` (Green LED, active LOW) | `PE2` (`STAT1`, active HIGH) |
 | **Flash IAP (`0x08010000`)** | Runtime `DBANK` check: 2 KB Pages 32..63 or 4 KB Pages 16..31; 64-bit ECC writes | Sector 4 (64 KB, `SNB=4`); 32-bit (`x32`) writes @ 3.3 V | Sector 4 (64 KB, `SNB=4`); 32-bit (`x32`) writes @ 3.3 V |
-| **SDIO / BLOCK** | Omitted (`ENABLE_SD=0`, `ENABLE_BLOCK=0`) | `PC8`–`PC12`, `PD2` AF12 (`48 MHz PLLQ`) | `PC8`–`PC12`, `PD2` AF12 (`48 MHz PLLQ`) |
+| **SDIO / SPI / BLOCK** | Omitted (`ENABLE_SD=0`, `ENABLE_BLOCK=0`) | SDIO 4-bit (`PC8`–`PC12`, `PD2` AF12, `sdio_e407.S`) | SPI3 (`PC10`/`PC11`/`PC12` AF6, `PD2` CS, 5.25 MHz, `sd_spi_p407.S`) |
 | **Kernel Size** | 31,160 bytes (5.9% of 512 KB) | 38,896 bytes (3.7% of 1024 KB) | 38,888 bytes (3.7% of 1024 KB) |
 
 ---
