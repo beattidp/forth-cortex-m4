@@ -213,17 +213,4 @@
         .long CR_WORD
         .long XLOOP, 1b
         .long DROP, EXIT
-
-/* REFILL ( -- flag ) Refill input buffer from next block or console */
-    head REFILL_WORD, "REFILL", docolon
-        .long BLK_WORD, FETCH, QBRANCH, 1f
-        /* Block input: advance to next block */
-        .long BLK_WORD, FETCH, ONEPLUS, DUP, BLK_WORD, STORE
-        .long BLOCK_WORD, LIT, 1024, TICKSOURCE, TWOSTORE
-        .long LIT, 0, TOIN, STORE, TRUE_WORD, EXIT
-1:      /* Console vs EVALUATE */
-        .long SOURCE, DROP, TIB_WORD, EQUAL, QBRANCH, 2f
-        .long TIB_WORD, DUP, TIBSIZE_WORD, ACCEPT_WORD
-        .long TICKSOURCE, TWOSTORE
-        .long LIT, 0, TOIN, STORE, TRUE_WORD, EXIT
-2:      .long FALSE_WORD, EXIT
+/* Note: REFILL is defined in forth_m4_high.inc (supports both BLOCK and console). */

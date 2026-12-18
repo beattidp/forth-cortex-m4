@@ -172,13 +172,13 @@ Each board provides a standalone assembly file (`boards/<board>/src/boot_<board>
 | **Status LED** | `PA5` (Green LD2, active HIGH) | `PC13` (Green LED, active LOW) | `PE2` (`STAT1`, active HIGH) |
 | **Flash IAP (`0x08010000`)** | Runtime `DBANK` check: 2 KB Pages 32..63 or 4 KB Pages 16..31; 64-bit ECC writes | Sector 4 (64 KB, `SNB=4`); 32-bit (`x32`) writes @ 3.3 V | Sector 4 (64 KB, `SNB=4`); 32-bit (`x32`) writes @ 3.3 V |
 | **SDIO / BLOCK** | Omitted (`ENABLE_SD=0`, `ENABLE_BLOCK=0`) | `PC8`–`PC12`, `PD2` AF12 (`48 MHz PLLQ`) | `PC8`–`PC12`, `PD2` AF12 (`48 MHz PLLQ`) |
-| **Kernel Size** | 24,032 bytes (4.6% of 512 KB) | 31,868 bytes (3.0% of 1024 KB) | 31,860 bytes (3.0% of 1024 KB) |
+| **Kernel Size** | 27,728 bytes (5.3% of 512 KB) | 35,464 bytes (3.4% of 1024 KB) | 35,456 bytes (3.4% of 1024 KB) |
 
 ---
 
 ## 6. ANS Forth 94 (ISO/IEC 15145:1997) & Forth 2012 Standards Compliance
 
-Full E407/P407 builds include **395 ROM words** across **9 complete (100% Base) word sets**; `ENVIRONMENT?` dynamically reflects active `-D ENABLE_*` build flags.
+Full E407/P407 builds include **418 ROM words** across **10 complete (100% Base) word sets**; `ENVIRONMENT?` dynamically reflects active `-D ENABLE_*` build flags.
 
 | Word Set | Base | Extension | Build Flag / Notes |
 | :--- | :---: | :---: | :--- |
@@ -188,7 +188,7 @@ Full E407/P407 builds include **395 ROM words** across **9 complete (100% Base) 
 | **`LOCALS`** | **1 / 1 (100%)** | **2 / 2 (100%)** | `ENABLE_LOCALS` (default `1`); `(LOCAL)`, `LOCALS\|`, `{: ... :}`, `TO` |
 | **`BLOCK`** | **8 / 8 (100%)** | **6 / 6 (100%)** | `ENABLE_BLOCK` (`1` on E407/P407, `0` on G474); 4 KB LRU cache + vectored `'BLK-READ`/`'BLK-WRITE` |
 | **`FACILITY`** | **3 / 3 (100%)** | 0 / 37 (0%) | Base always enabled (`AT-XY`, `KEY?`, `PAGE`) |
-| **`TOOLS`** | 2 / 5 (40%) | 2 / 21 (10%) | `?`, `WORDS`, `BYE`, `STATE` + `ENABLE_EDITOR` (`EDIT`, `WIPE`) |
+| **`TOOLS`** | **5 / 5 (100%)** | 18 / 22 (82%) | `ENABLE_TOOLS` (default `1`); `.S`, `?`, `DUMP`, `SEE` (Thumb-2 `BL`/trampoline decompiler), `WORDS`, `AHEAD`, `CS-PICK`, `CS-ROLL`, `FORGET`, `N>R`, `NR>`, `NAME>*`, `SYNONYM`, `TRAVERSE-WORDLIST`, `[IF]`/`[ELSE]`/`[THEN]`/`[DEFINED]`/`[UNDEFINED]` (omits `ASSEMBLER`/`CODE`/`;CODE`) |
 | **`STRING`** | **8 / 8 (100%)** | **3 / 3 (100%)** | `ENABLE_STRING` (default `1`); `-TRAILING`, `/STRING`, `BLANK`, `CMOVE`, `CMOVE>`, `COMPARE`, `SEARCH`, `SLITERAL`, `REPLACES`, `SUBSTITUTE`, `UNESCAPE` |
 | **`DOUBLE`** | **20 / 20 (100%)** | **3 / 3 (100%)** | `ENABLE_DOUBLE` (default `1`); 64-bit arithmetic, 96-bit `M*/`, trailing-`.` literals, `2LITERAL`, `2CONSTANT`, `2VARIABLE`, `2VALUE`+`TO`, `2ROT`, `DU<` |
 | **`FILE`** | 2 / 21 (10%) | 1 / 8 (12%) | Deferred (requires FAT32) |

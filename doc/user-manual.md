@@ -176,6 +176,7 @@ Optional word sets can be omitted per board via `-D` flags in `platformio.ini`:
 - `ENABLE_FLOAT` (default `1`)
 - `ENABLE_DOUBLE` (default `1`)
 - `ENABLE_STRING` (default `1`)
+- `ENABLE_TOOLS` (default `1`)
 - `ENABLE_SD` (`1` on `olimex_e407` / `olimex_p407`, `0` on `nucleo_g474re`)
 - `ENABLE_BLOCK` (defaults to `ENABLE_SD`; omitting reclaims ~4 KB Flash + 4 KB SRAM)
 - `ENABLE_EDITOR` (defaults to `ENABLE_BLOCK`)
@@ -231,7 +232,7 @@ You can query supported word sets at runtime using `ENVIRONMENT?` (e.g., `: Q S"
 | **`FLOAT`** | **31 / 31 (100%)** | 17 / 48 (35%) | Hardware `FPv4-SP` `binary32` (`ENABLE_FLOAT=1`) |
 | **`DOUBLE`** | **20 / 20 (100%)** | **3 / 3 (100%)** | 64-bit double-cell arithmetic, 96-bit `M*/`, trailing-`.` literals, `2VALUE`+`TO` (`ENABLE_DOUBLE=1`) |
 | **`STRING`** | **8 / 8 (100%)** | **3 / 3 (100%)** | `-TRAILING`, `BLANK`, `COMPARE`, `SEARCH`, `SLITERAL`, `REPLACES`, `SUBSTITUTE`, `UNESCAPE` (`ENABLE_STRING=1`) |
-| **`TOOLS`** | 2 / 5 (40%) | 2 / 21 (10%) | Remaining words (`DUMP`, `SEE`, `.S`, `[IF]`/`[ELSE]`/`[THEN]`, etc.) planned |
+| **`TOOLS`** | **5 / 5 (100%)** | 18 / 22 (82%) | `.S`, `?`, `DUMP`, `SEE`, `WORDS` + all non-assembler `TOOLS-EXT` (`[IF]`/`[ELSE]`/`[THEN]`, `SYNONYM`, `FORGET`, `N>R`/`NR>`, `TRAVERSE-WORDLIST`, etc.; `ENABLE_TOOLS=1`) |
 | **`MEMORY` / `FILE` / `XCHAR`** | 0–10% | 0–18% | Planned / optional |
 
 ---

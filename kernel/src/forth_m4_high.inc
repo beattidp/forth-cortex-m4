@@ -1167,6 +1167,21 @@
         adds psp, psp, #4      /* pop buffer addr */
         next
 
+/* REFILL ( -- flag ) Refill input source buffer (TIB or next BLOCK) */
+    head REFILL_WORD, "REFILL", docolon
+#if ENABLE_BLOCK
+        .long BLK_WORD, FETCH, QDUP, QBRANCH, 1f
+        .long ONEPLUS, DUP, BLK_WORD, STORE
+        .long BLOCK_WORD, LIT, 1024, TICKSOURCE, TWOSTORE
+        .long LIT, 0, TOIN, STORE, TRUE_WORD, EXIT
+1:
+#endif
+        .long TICKSOURCE, FETCH, TIB_WORD, EQUAL, QBRANCH, 2f
+        .long TIB_WORD, DUP, TIBSIZE_WORD, ACCEPT_WORD
+        .long TICKSOURCE, TWOSTORE
+        .long LIT, 0, TOIN, STORE, TRUE_WORD, EXIT
+2:      .long FALSE_WORD, EXIT
+
 /* QUIT ( -- ) Reset and enter outer interpreter REPL */
     head QUIT, "QUIT", docolon
         .long R0_WORD, RSP_STORE
@@ -1453,7 +1468,16 @@
         .long ENV_EQ, QBRANCH, 23f
         .long TWODROP, TRUE_WORD, TRUE_WORD, EXIT
 #endif
-23:     .long TWODROP, FALSE_WORD, EXIT
+23:
+#if ENABLE_TOOLS
+        .long XSQUOTE
+        .byte 5
+        .ascii "TOOLS"
+        .balign 4
+        .long ENV_EQ, QBRANCH, 24f
+        .long TWODROP, TRUE_WORD, TRUE_WORD, EXIT
+#endif
+24:     .long TWODROP, FALSE_WORD, EXIT
 
 /* WORDS ( -- ) List words in top wordlist of search order */
     head WORDS, "WORDS", docolon
@@ -1544,6 +1568,11 @@ help_str_end:
 #if ENABLE_STRING
 /* Include ANS 94 / Forth 2012 STRING & STRING-EXT Word Sets */
 #include "forth_string.inc"
+#endif
+
+#if ENABLE_TOOLS
+/* Include ANS 94 / Forth 2012 TOOLS (5/5) & TOOLS-EXT (without ASSEMBLER) */
+#include "forth_tools.inc"
 #endif
 
 /* ROM DICTIONARY TAIL & USER INITIALIZATION ======================== */

@@ -6,13 +6,13 @@ Pure-assembly **CamelForth 32-bit Direct-Threaded Code (DTC)** kernel for ARM Co
 
 | Board | MCU | Frequency | Firmware Size | Console Port | Debug / Upload | Board Directory |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **ST Nucleo-G474RE** | STM32G474RET6 | 170 MHz | 23.5 KB (4.6%) | LPUART1 (`PA2`/`PA3`) @ 115200 | ST-LINK V3E (OpenOCD) | [`boards/nucleo_g474re/`](boards/nucleo_g474re/) |
-| **Olimex STM32-E407** | STM32F407ZGT6 | 168 MHz | 31.1 KB (3.0%) | USART3 (`PD8`/`PD9`) @ 115200 | Segger J-Link (JTAG) | [`boards/olimex_e407/`](boards/olimex_e407/) |
-| **Olimex STM32-P407** | STM32F407ZGT6 | 168 MHz | 31.1 KB (3.0%) | USART3 / `RS232_2` (`PD8`/`PD9`) or USART6 / `RS232_1` (`PC6`/`PG9`) @ 115200 | Segger J-Link (JTAG) | [`boards/olimex_p407/`](boards/olimex_p407/) |
+| **ST Nucleo-G474RE** | STM32G474RET6 | 170 MHz | 27.1 KB (5.3%) | LPUART1 (`PA2`/`PA3`) @ 115200 | ST-LINK V3E (OpenOCD) | [`boards/nucleo_g474re/`](boards/nucleo_g474re/) |
+| **Olimex STM32-E407** | STM32F407ZGT6 | 168 MHz | 34.6 KB (3.4%) | USART3 (`PD8`/`PD9`) @ 115200 | Segger J-Link (JTAG) | [`boards/olimex_e407/`](boards/olimex_e407/) |
+| **Olimex STM32-P407** | STM32F407ZGT6 | 168 MHz | 34.6 KB (3.4%) | USART3 / `RS232_2` (`PD8`/`PD9`) or USART6 / `RS232_1` (`PC6`/`PG9`) @ 115200 | Segger J-Link (JTAG) | [`boards/olimex_p407/`](boards/olimex_p407/) |
 
 ## Standards Compliance (ANS Forth 94 / ISO/IEC 15145:1997 & Forth 2012)
 
-Full E407/P407 builds contain **395 ROM words** across **9 complete (100% Base) word sets** (7 of which are also **100% complete in Extension**). Optional word sets can be omitted per board via `-D ENABLE_*` flags in `platformio.ini` (e.g., `ENABLE_SD=0`, `ENABLE_BLOCK=0` on Nucleo-G474RE).
+Full E407/P407 builds contain **418 ROM words** across **10 complete (100% Base) word sets** (7 of which are also **100% complete in Extension**). Optional word sets can be omitted per board via `-D ENABLE_*` flags in `platformio.ini` (e.g., `ENABLE_SD=0`, `ENABLE_BLOCK=0` on Nucleo-G474RE).
 
 | Word Set | Base | Extension | Status / Build Flag |
 | :--- | :---: | :---: | :--- |
@@ -22,7 +22,7 @@ Full E407/P407 builds contain **395 ROM words** across **9 complete (100% Base) 
 | **`LOCALS`** | **1 / 1 (100%)** | **2 / 2 (100%)** | Complete (`(LOCAL)`, `LOCALS\|`, Forth 2012 `{: ... :}`, `TO`); `-D ENABLE_LOCALS` |
 | **`BLOCK`** | **8 / 8 (100%)** | **6 / 6 (100%)** | Complete (4 KB LRU cache over SDIO microSD, vectored `'BLK-READ`/`'BLK-WRITE`); `-D ENABLE_BLOCK` |
 | **`FACILITY`** | **3 / 3 (100%)** | 0 / 37 (0%) | Base complete (`AT-XY`, `KEY?`, `PAGE`); `FACILITY-EXT` planned |
-| **`TOOLS`** | 2 / 5 (40%) | 2 / 21 (10%) | Has `?`, `WORDS`, `BYE`, `STATE` + VT100 `EDIT`/`WIPE`; `.S`, `DUMP`, `SEE`, `[IF]` planned |
+| **`TOOLS`** | **5 / 5 (100%)** | 18 / 22 (82%) | Complete base (`.S`, `?`, `DUMP`, `SEE`, `WORDS`) + all non-assembler ext (`AHEAD`, `CS-PICK`, `CS-ROLL`, `FORGET`, `N>R`, `NR>`, `NAME>*`, `SYNONYM`, `TRAVERSE-WORDLIST`, `[IF]`/`[ELSE]`/`[THEN]`/`[DEFINED]`/`[UNDEFINED]`); `-D ENABLE_TOOLS` |
 | **`STRING`** | **8 / 8 (100%)** | **3 / 3 (100%)** | Complete (`-TRAILING`, `/STRING`, `BLANK`, `CMOVE`, `CMOVE>`, `COMPARE`, `SEARCH`, `SLITERAL`, `REPLACES`, `SUBSTITUTE`, `UNESCAPE`); `-D ENABLE_STRING` |
 | **`DOUBLE`** | **20 / 20 (100%)** | **3 / 3 (100%)** | Complete 64-bit signed/unsigned double arithmetic, 96-bit `M*/`, trailing-`.` literals, `2LITERAL`, `2VALUE`+`TO`, `2ROT`, `DU<`; `-D ENABLE_DOUBLE` |
 | **`FILE`** | 2 / 21 (10%) | 1 / 8 (12%) | Deferred (requires FAT32 over SDIO) |
@@ -31,8 +31,8 @@ Full E407/P407 builds contain **395 ROM words** across **9 complete (100% Base) 
 | **`XCHAR`** (Forth 2012) | 0 / 10 (0%) | 2 / 11 (18%) | Low priority for bare-metal MCU |
 
 ## Key Features
-- **Pure Thumb-2 Assembly Boot & Kernel**: Zero C runtime or HAL overhead; 23.5–31.1 KB total Flash footprint with build-time `-D ENABLE_*` word-set selection.
-- **32-bit Direct-Threaded VM**: 100% ANS Forth 94 / Forth 2012 `CORE`, `EXCEPTION`, `SEARCH`, `LOCALS`, `BLOCK`, `FACILITY` base, `FLOAT` base (hardware `FPv4-SP`), `DOUBLE`+`EXT`, and `STRING`+`EXT`, plus `CASE`/`OF`/`ENDOF`/`ENDCASE`, `CREATE ... DOES>`, and interactive RAM compilation.
+- **Pure Thumb-2 Assembly Boot & Kernel**: Zero C runtime or HAL overhead; 27.1–34.6 KB total Flash footprint with build-time `-D ENABLE_*` word-set selection.
+- **32-bit Direct-Threaded VM**: 100% ANS Forth 94 / Forth 2012 `CORE`, `EXCEPTION`+`EXT`, `SEARCH`+`EXT`, `LOCALS`+`EXT`, `BLOCK`+`EXT`, `DOUBLE`+`EXT`, `STRING`+`EXT`, `FLOAT` base (hardware `FPv4-SP`), `TOOLS` base (+ 18/22 `TOOLS-EXT`), and `FACILITY` base, plus `CASE`/`OF`/`ENDOF`/`ENDCASE`, `CREATE ... DOES>`, and interactive RAM compilation.
 - **Persistent Flash Extended Dictionary (`0x08010000`, 64 KB)**:
   - `FLASH-SAVE`, `FLASH-RESET`, `FLASH-INFO`, writable SRAM-backed flashed variables (`VDP`), and full relocation of words using `LOCALS`.
 - **microSD (SDIO) & VT100 Block Editor (STM32-E407 / STM32-P407)**:
@@ -80,6 +80,7 @@ python3 tests/test_flash_dict.py --board e407 --port /dev/ttyUSB0
 python3 tests/test_float.py --board p407 --port /dev/ttyUSB0
 python3 tests/test_double.py --board p407 --port /dev/ttyUSB0
 python3 tests/test_string.py --board p407 --port /dev/ttyUSB0
+python3 tests/test_tools.py --board p407 --port /dev/ttyUSB0
 ```
 
 ## Documentation
@@ -89,6 +90,7 @@ python3 tests/test_string.py --board p407 --port /dev/ttyUSB0
 - [Hardware FPv4-SP FLOAT Word Set](doc/features/15_float_fpv4.md)
 - [DOUBLE & DOUBLE-EXT Word Sets](doc/features/16_double_wordset.md)
 - [STRING & STRING-EXT Word Sets](doc/features/17_string_wordset.md)
+- [TOOLS & TOOLS-EXT Word Sets](doc/features/18_tools_wordset.md)
 - [Multi-Board Architecture](doc/features/multi_board_architecture.md)
 - [Pure Assembly Boot](doc/features/pure_assembly_boot.md)
 

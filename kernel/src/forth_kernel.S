@@ -110,6 +110,9 @@
 #ifndef ENABLE_STRING
 #define ENABLE_STRING 1
 #endif
+#ifndef ENABLE_TOOLS
+#define ENABLE_TOOLS 1
+#endif
 
     /* Include Primitives */
 #include "forth_m4_prim.inc"
